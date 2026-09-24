@@ -1,0 +1,32 @@
+{
+  "extensionName": {
+    "message": "Tab Audio Share"
+  },
+  "extensionDescription": {
+    "message": "在 Firefox 中带声音共享标签页：拦截任意网站的“共享屏幕”，并提供标签页选择菜单。"
+  },
+  "actionTitle": {
+    "message": "带声音共享标签页"
+  },
+  "pickerSubtitle": {
+    "message": "正在播放视频/音频的标签页："
+  },
+  "pickerEmpty": {
+    "message": "没有正在播放媒体的标签页。请开始播放后重试。"
+  },
+  "pickerNative": {
+    "message": "Firefox 原生窗口（不含标签页声音）"
+  },
+  "pickerCancel": {
+    "message": "取消"
+  },
+  "errorNoMedia": {
+    "message": "Tab Audio Share：在此标签页上未找到正在播放的视频/音频。"
+  },
+  "errorNoCapture": {
+    "message": "Tab Audio Share：浏览器不支持对此元素使用 captureStream()。"
+  },
+  "errorEmptyStream": {
+    "message": "Tab Audio Share：流为空（可能是 DRM —— 不支持 Netflix 等）。"
+  }
+}

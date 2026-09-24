@@ -1,0 +1,32 @@
+{
+  "extensionName": {
+    "message": "Tab Audio Share"
+  },
+  "extensionDescription": {
+    "message": "Tab MIT TON in Firefox teilen: fängt „Bildschirm teilen“ auf jeder Website ab und bietet eine Tab-Auswahl."
+  },
+  "actionTitle": {
+    "message": "Tab mit Ton teilen"
+  },
+  "pickerSubtitle": {
+    "message": "Tabs, in denen gerade Video/Audio läuft:"
+  },
+  "pickerEmpty": {
+    "message": "Keine Tabs mit laufender Wiedergabe. Starte die Wiedergabe und versuche es erneut."
+  },
+  "pickerNative": {
+    "message": "Firefox-eigener Dialog (ohne Tab-Ton)"
+  },
+  "pickerCancel": {
+    "message": "Abbrechen"
+  },
+  "errorNoMedia": {
+    "message": "Tab Audio Share: Kein laufendes Video/Audio in diesem Tab gefunden."
+  },
+  "errorNoCapture": {
+    "message": "Tab Audio Share: Der Browser unterstützt captureStream() für dieses Element nicht."
+  },
+  "errorEmptyStream": {
+    "message": "Tab Audio Share: Der Stream ist leer (vermutlich DRM – Netflix u. Ä. werden nicht unterstützt)."
+  }
+}

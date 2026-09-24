@@ -1,0 +1,32 @@
+{
+  "extensionName": {
+    "message": "Tab Audio Share"
+  },
+  "extensionDescription": {
+    "message": "Firefox でタブを音声付きで共有：あらゆるサイトの「画面共有」を横取りし、タブ選択メニューを表示します。"
+  },
+  "actionTitle": {
+    "message": "タブを音声付きで共有"
+  },
+  "pickerSubtitle": {
+    "message": "動画/音声を再生中のタブ："
+  },
+  "pickerEmpty": {
+    "message": "メディアを再生中のタブがありません。再生を開始してからもう一度お試しください。"
+  },
+  "pickerNative": {
+    "message": "Firefox 標準のダイアログ（タブの音声なし）"
+  },
+  "pickerCancel": {
+    "message": "キャンセル"
+  },
+  "errorNoMedia": {
+    "message": "Tab Audio Share: このタブで再生中の動画/音声が見つかりません。"
+  },
+  "errorNoCapture": {
+    "message": "Tab Audio Share: ブラウザーはこの要素で captureStream() をサポートしていません。"
+  },
+  "errorEmptyStream": {
+    "message": "Tab Audio Share: ストリームが空です（DRM の可能性があります。Netflix などには対応していません）。"
+  }
+}

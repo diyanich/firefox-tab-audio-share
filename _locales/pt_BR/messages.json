@@ -1,0 +1,32 @@
+{
+  "extensionName": {
+    "message": "Tab Audio Share"
+  },
+  "extensionDescription": {
+    "message": "Compartilhe uma aba COM ÁUDIO no Firefox: intercepta “compartilhar tela” em qualquer site e oferece escolha de aba."
+  },
+  "actionTitle": {
+    "message": "Compartilhar aba com áudio"
+  },
+  "pickerSubtitle": {
+    "message": "Abas reproduzindo vídeo/áudio agora:"
+  },
+  "pickerEmpty": {
+    "message": "Nenhuma aba está reproduzindo mídia. Inicie a reprodução e tente novamente."
+  },
+  "pickerNative": {
+    "message": "Janela nativa do Firefox (sem áudio da aba)"
+  },
+  "pickerCancel": {
+    "message": "Cancelar"
+  },
+  "errorNoMedia": {
+    "message": "Tab Audio Share: nenhum vídeo/áudio em reprodução encontrado nesta aba."
+  },
+  "errorNoCapture": {
+    "message": "Tab Audio Share: o navegador não suporta captureStream() neste elemento."
+  },
+  "errorEmptyStream": {
+    "message": "Tab Audio Share: o stream está vazio (provavelmente DRM — Netflix e similares não são suportados)."
+  }
+}

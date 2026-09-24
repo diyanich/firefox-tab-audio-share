@@ -1,0 +1,32 @@
+{
+  "extensionName": {
+    "message": "Tab Audio Share"
+  },
+  "extensionDescription": {
+    "message": "Comparte una pestaña CON AUDIO en Firefox: intercepta «compartir pantalla» en cualquier sitio y ofrece elegir pestaña."
+  },
+  "actionTitle": {
+    "message": "Compartir pestaña con audio"
+  },
+  "pickerSubtitle": {
+    "message": "Pestañas que están reproduciendo vídeo/audio:"
+  },
+  "pickerEmpty": {
+    "message": "No hay pestañas reproduciendo contenido. Inicia la reproducción e inténtalo de nuevo."
+  },
+  "pickerNative": {
+    "message": "Ventana nativa de Firefox (sin audio de la pestaña)"
+  },
+  "pickerCancel": {
+    "message": "Cancelar"
+  },
+  "errorNoMedia": {
+    "message": "Tab Audio Share: no se encontró vídeo/audio en reproducción en esta pestaña."
+  },
+  "errorNoCapture": {
+    "message": "Tab Audio Share: el navegador no admite captureStream() en este elemento."
+  },
+  "errorEmptyStream": {
+    "message": "Tab Audio Share: la transmisión está vacía (probablemente DRM; Netflix y similares no son compatibles)."
+  }
+}

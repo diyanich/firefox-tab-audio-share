@@ -1,0 +1,32 @@
+{
+  "extensionName": {
+    "message": "Tab Audio Share"
+  },
+  "extensionDescription": {
+    "message": "Раздача вкладки СО ЗВУКОМ в Firefox: перехватывает «поделиться экраном» на любом сайте и даёт выбрать вкладку."
+  },
+  "actionTitle": {
+    "message": "Раздать вкладку со звуком"
+  },
+  "pickerSubtitle": {
+    "message": "Вкладки, где сейчас играет видео/аудио:"
+  },
+  "pickerEmpty": {
+    "message": "Нет вкладок с играющим медиа. Запусти воспроизведение и повтори."
+  },
+  "pickerNative": {
+    "message": "Родное окно Firefox (без звука вкладки)"
+  },
+  "pickerCancel": {
+    "message": "Отмена"
+  },
+  "errorNoMedia": {
+    "message": "Tab Audio Share: не нашёл играющее видео/аудио на этой вкладке."
+  },
+  "errorNoCapture": {
+    "message": "Tab Audio Share: браузер не умеет captureStream() на этом элементе."
+  },
+  "errorEmptyStream": {
+    "message": "Tab Audio Share: поток пуст (возможно DRM — Netflix и т.п. не поддерживаются)."
+  }
+}

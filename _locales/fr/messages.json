@@ -1,0 +1,32 @@
+{
+  "extensionName": {
+    "message": "Tab Audio Share"
+  },
+  "extensionDescription": {
+    "message": "Partagez un onglet AVEC LE SON dans Firefox : intercepte « partager l’écran » sur tout site et propose un choix d’onglet."
+  },
+  "actionTitle": {
+    "message": "Partager un onglet avec le son"
+  },
+  "pickerSubtitle": {
+    "message": "Onglets qui lisent actuellement de la vidéo/de l’audio :"
+  },
+  "pickerEmpty": {
+    "message": "Aucun onglet ne lit de média. Lancez la lecture et réessayez."
+  },
+  "pickerNative": {
+    "message": "Fenêtre native de Firefox (sans le son de l’onglet)"
+  },
+  "pickerCancel": {
+    "message": "Annuler"
+  },
+  "errorNoMedia": {
+    "message": "Tab Audio Share : aucune vidéo/audio en cours de lecture dans cet onglet."
+  },
+  "errorNoCapture": {
+    "message": "Tab Audio Share : le navigateur ne prend pas en charge captureStream() pour cet élément."
+  },
+  "errorEmptyStream": {
+    "message": "Tab Audio Share : le flux est vide (probablement des DRM — Netflix et similaires ne sont pas pris en charge)."
+  }
+}

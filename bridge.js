@@ -18,6 +18,8 @@
 
   const send = (payload) =>
     window.postMessage({ __tabAudioShare: true, dir: "to-bg", payload }, "*");
+  // Здесь нет browser.i18n — текст локализует и показывает content script по ключу из _locales.
+  const showAlert = (key) => send({ type: "alert", key });
 
   // --- перехват getDisplayMedia ---
   const md = navigator.mediaDevices;
@@ -66,15 +68,15 @@
         const el = pickMediaElement();
         if (!el) {
           log("SENDER: играющее медиа не найдено");
-          return alert("Tab Audio Share: не нашёл играющее видео/аудио на этой вкладке.");
+          return showAlert("errorNoMedia");
         }
         const capture = el.captureStream || el.mozCaptureStream;
-        if (!capture) return alert("Tab Audio Share: браузер не умеет captureStream() на этом элементе.");
+        if (!capture) return showAlert("errorNoCapture");
         const src = capture.call(el);
         const tracks = src.getTracks();
         log("SENDER: tracks=", tracks.map((t) => t.kind));
         if (!tracks.length)
-          return alert("Tab Audio Share: поток пуст (возможно DRM — Netflix и т.п. не поддерживаются).");
+          return showAlert("errorEmptyStream");
         pc = newPC();
         const out = new MediaStream(tracks);
         tracks.forEach((t) => pc.addTrack(t, out));
@@ -111,7 +113,7 @@
           log("RECEIVER: таймаут, трек не пришёл. ICE=", pc && pc.iceConnectionState);
           if (p) {
             pending.delete(activeRequestId);
-            p.reject(new DOMException("Tab Audio Share: поток не получен (таймаут).", "AbortError"));
+            p.reject(new DOMException("Tab Audio Share: no stream received (timeout).", "AbortError"));
           }
         }, 15000);
       }

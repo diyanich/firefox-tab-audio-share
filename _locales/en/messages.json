@@ -1,0 +1,42 @@
+{
+  "extensionName": {
+    "message": "Tab Audio Share",
+    "description": "Extension name"
+  },
+  "extensionDescription": {
+    "message": "Share a tab WITH AUDIO in Firefox: intercepts “share screen” on any site and offers a tab picker.",
+    "description": "Extension description (AMO/about:addons, ≤132 chars)"
+  },
+  "actionTitle": {
+    "message": "Share a tab with audio",
+    "description": "Toolbar button tooltip"
+  },
+  "pickerSubtitle": {
+    "message": "Tabs currently playing video/audio:",
+    "description": "Picker subtitle above the tab list"
+  },
+  "pickerEmpty": {
+    "message": "No tabs are playing media. Start playback and try again.",
+    "description": "Shown in picker when no tabs play media"
+  },
+  "pickerNative": {
+    "message": "Native Firefox dialog (no tab audio)",
+    "description": "Button: fall back to Firefox's own share dialog"
+  },
+  "pickerCancel": {
+    "message": "Cancel",
+    "description": "Button: close picker"
+  },
+  "errorNoMedia": {
+    "message": "Tab Audio Share: no playing video/audio found on this tab.",
+    "description": "Alert on source tab"
+  },
+  "errorNoCapture": {
+    "message": "Tab Audio Share: this browser can't captureStream() on this element.",
+    "description": "Alert on source tab"
+  },
+  "errorEmptyStream": {
+    "message": "Tab Audio Share: the stream is empty (probably DRM — Netflix and similar aren't supported).",
+    "description": "Alert on source tab"
+  }
+}

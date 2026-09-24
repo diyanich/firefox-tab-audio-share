@@ -1,0 +1,32 @@
+{
+  "extensionName": {
+    "message": "Tab Audio Share"
+  },
+  "extensionDescription": {
+    "message": "Udostępniaj kartę Z DŹWIĘKIEM w Firefoksie: przechwytuje „udostępnij ekran” na każdej stronie i pozwala wybrać kartę."
+  },
+  "actionTitle": {
+    "message": "Udostępnij kartę z dźwiękiem"
+  },
+  "pickerSubtitle": {
+    "message": "Karty, w których teraz odtwarzane jest wideo/audio:"
+  },
+  "pickerEmpty": {
+    "message": "Brak kart z odtwarzanymi multimediami. Uruchom odtwarzanie i spróbuj ponownie."
+  },
+  "pickerNative": {
+    "message": "Natywne okno Firefoksa (bez dźwięku karty)"
+  },
+  "pickerCancel": {
+    "message": "Anuluj"
+  },
+  "errorNoMedia": {
+    "message": "Tab Audio Share: nie znaleziono odtwarzanego wideo/audio w tej karcie."
+  },
+  "errorNoCapture": {
+    "message": "Tab Audio Share: przeglądarka nie obsługuje captureStream() dla tego elementu."
+  },
+  "errorEmptyStream": {
+    "message": "Tab Audio Share: strumień jest pusty (prawdopodobnie DRM — Netflix itp. nie są obsługiwane)."
+  }
+}

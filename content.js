@@ -33,8 +33,15 @@ window.addEventListener("message", (ev) => {
   if (ev.source !== window) return;
   const d = ev.data;
   if (!d || !d.__tabAudioShare || d.dir !== "to-bg") return;
+  // bridge живёт в MAIN-world без browser.i18n — локализованный alert показываем отсюда
+  if (d.payload && d.payload.type === "alert") {
+    alert(t_(d.payload.key));
+    return;
+  }
   browser.runtime.sendMessage(d.payload).catch(() => {});
 });
+
+const t_ = (key) => browser.i18n.getMessage(key) || key;
 
 // послать сообщение своему же bridge (в MAIN-world этой вкладки)
 function toBridge(payload) {
@@ -63,18 +70,18 @@ function renderPicker(tabs, requestId) {
   );
 
   const title = document.createElement("div");
-  title.textContent = "Раздать вкладку со звуком";
+  title.textContent = t_("actionTitle");
   title.setAttribute("style", "font-weight:600;margin-bottom:4px;");
   panel.appendChild(title);
 
   const sub = document.createElement("div");
-  sub.textContent = "Вкладки, где сейчас играет видео/аудио:";
+  sub.textContent = t_("pickerSubtitle");
   sub.setAttribute("style", "opacity:.6;margin-bottom:12px;font-size:12px;");
   panel.appendChild(sub);
 
   if (!tabs.length) {
     const empty = document.createElement("div");
-    empty.textContent = "Нет вкладок с играющим медиа. Запусти воспроизведение и повтори.";
+    empty.textContent = t_("pickerEmpty");
     empty.setAttribute("style", "opacity:.7;margin-bottom:12px;");
     panel.appendChild(empty);
   }
@@ -110,7 +117,7 @@ function renderPicker(tabs, requestId) {
 
   if (isGDM) {
     const native = document.createElement("button");
-    native.textContent = "Родное окно Firefox (без звука вкладки)";
+    native.textContent = t_("pickerNative");
     native.setAttribute(
       "style",
       "flex:1;background:#3a3a46;border:0;color:#eee;border-radius:8px;padding:9px;cursor:pointer;"
@@ -123,7 +130,7 @@ function renderPicker(tabs, requestId) {
   }
 
   const cancel = document.createElement("button");
-  cancel.textContent = "Отмена";
+  cancel.textContent = t_("pickerCancel");
   cancel.setAttribute(
     "style",
     "background:transparent;border:1px solid #555;color:#bbb;border-radius:8px;padding:9px 14px;cursor:pointer;"
