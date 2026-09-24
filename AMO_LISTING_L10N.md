@@ -9,7 +9,7 @@ Summary ≤250 символов.
 ## ru — Русский
 
 ### Summary
-Раздавайте вкладку браузера **со звуком** при демонстрации экрана в Firefox. Firefox сам не умеет захватывать звук вкладки — расширение добавляет меню выбора вкладки, и сайты (Meet, Discord, видеозвонки) получают видео **и** звук. Всё работает локально.
+Раздавайте вкладку браузера со звуком при показе экрана в Firefox. Firefox сам не умеет захватывать звук вкладки — расширение добавляет меню выбора вкладки, и сайты (Meet, Discord, видеозвонки) получают видео и звук. Всё работает локально.
 
 ### Description
 Firefox не умеет раздавать звук вкладки: у него нет API `tabCapture`, а `getDisplayMedia` не захватывает звук вкладки и системы. Tab Audio Share закрывает этот пробел.
@@ -33,7 +33,7 @@ Firefox не умеет раздавать звук вкладки: у него 
 ## de — Deutsch
 
 ### Summary
-Teile einen Browser-Tab **mit Ton** bei jeder Bildschirmfreigabe in Firefox. Firefox kann Tab-Audio nicht selbst erfassen – diese Erweiterung fügt eine Tab-Auswahl hinzu, sodass Websites (Meet, Discord, Videocalls) Bild **und** Ton erhalten. Komplett lokal.
+Teile einen Tab mit Ton bei jeder Bildschirmfreigabe in Firefox. Firefox kann Tab-Audio nicht selbst erfassen – diese Erweiterung fügt eine Tab-Auswahl hinzu, sodass Websites (Meet, Discord, Videocalls) Bild und Ton erhalten. Komplett lokal.
 
 ### Description
 Firefox kann den Ton eines Tabs nicht teilen: Es gibt keine `tabCapture`-API, und `getDisplayMedia` erfasst weder Tab- noch System-Audio. Tab Audio Share schließt diese Lücke.
@@ -57,7 +57,7 @@ Sobald eine Website die Bildschirmfreigabe anfordert, zeigt die Erweiterung ein 
 ## fr — Français
 
 ### Summary
-Partagez un onglet **avec son audio** lors de tout partage d’écran dans Firefox. Firefox ne sait pas capturer le son d’un onglet : cette extension ajoute un sélecteur d’onglets pour que les sites (Meet, Discord, visios) reçoivent l’image **et** le son. 100 % local.
+Partagez un onglet avec son audio lors d’un partage d’écran dans Firefox. Firefox ne capture pas le son d’un onglet : cette extension ajoute un sélecteur pour que les sites (Meet, Discord, visios) reçoivent l’image et le son. 100 % local.
 
 ### Description
 Firefox ne peut pas partager le son d’un onglet : il n’a pas d’API `tabCapture`, et `getDisplayMedia` ne capture ni le son de l’onglet ni celui du système. Tab Audio Share comble ce manque.
@@ -81,7 +81,7 @@ Lorsqu’un site demande à partager votre écran, l’extension affiche la list
 ## es — Español
 
 ### Summary
-Comparte una pestaña **con su audio** en cualquier uso compartido de pantalla en Firefox. Firefox no puede capturar el audio de una pestaña: esta extensión añade un selector para que los sitios (Meet, Discord, videollamadas) reciban vídeo **y** sonido. Todo en local.
+Comparte una pestaña con su audio al compartir pantalla en Firefox. Firefox no puede capturar el audio de una pestaña: esta extensión añade un selector para que los sitios (Meet, Discord, videollamadas) reciban vídeo y sonido. Todo en local.
 
 ### Description
 Firefox no puede compartir el audio de una pestaña: no tiene la API `tabCapture` y `getDisplayMedia` no captura el audio de la pestaña ni del sistema. Tab Audio Share resuelve ese problema.
@@ -105,7 +105,7 @@ Cuando cualquier sitio web te pide compartir la pantalla, la extensión muestra 
 ## pt-BR — Português (Brasil)
 
 ### Summary
-Compartilhe uma aba do navegador **com o áudio** em qualquer compartilhamento de tela no Firefox. O Firefox não captura o áudio de abas — esta extensão adiciona um seletor para que sites (Meet, Discord, chamadas) recebam vídeo **e** som. Tudo local.
+Compartilhe uma aba do navegador com o áudio em qualquer compartilhamento de tela no Firefox. O Firefox não captura o áudio de abas — esta extensão adiciona um seletor para que sites (Meet, Discord, chamadas) recebam vídeo e som. Tudo local.
 
 ### Description
 O Firefox não consegue compartilhar o áudio de uma aba: ele não tem a API `tabCapture`, e o `getDisplayMedia` não captura o áudio da aba nem do sistema. O Tab Audio Share resolve isso.
@@ -129,7 +129,7 @@ Quando qualquer site pede para compartilhar sua tela, a extensão mostra um menu
 ## pl — Polski
 
 ### Summary
-Udostępniaj kartę przeglądarki **razem z dźwiękiem** podczas udostępniania ekranu w Firefoksie. Firefox nie przechwytuje dźwięku karty — to rozszerzenie dodaje wybór karty, więc strony (Meet, Discord, wideorozmowy) dostają obraz **i** dźwięk. W pełni lokalnie.
+Udostępniaj kartę z dźwiękiem podczas udostępniania ekranu w Firefoksie. Firefox nie przechwytuje dźwięku karty — to rozszerzenie dodaje wybór karty, więc strony (Meet, Discord, wideorozmowy) dostają obraz i dźwięk. W pełni lokalnie.
 
 ### Description
 Firefox nie potrafi udostępnić dźwięku karty: nie ma API `tabCapture`, a `getDisplayMedia` nie przechwytuje dźwięku karty ani systemu. Tab Audio Share wypełnia tę lukę.
@@ -153,7 +153,7 @@ Gdy dowolna strona prosi o udostępnienie ekranu, rozszerzenie pokazuje menu kar
 ## ja — 日本語
 
 ### Summary
-Firefox の画面共有で、ブラウザーのタブを**音声付きで**共有できます。Firefox は標準ではタブの音声を取り込めませんが、この拡張機能がタブ選択メニューを追加し、Meet や Discord などのサイトに映像**と**音声を届けます。すべてローカルで動作します。
+Firefox の画面共有で、ブラウザーのタブを音声付きで共有できます。Firefox は標準ではタブの音声を取り込めませんが、この拡張機能がタブ選択メニューを追加し、Meet や Discord などのサイトに映像と音声を届けます。すべてローカルで動作します。
 
 ### Description
 Firefox はタブの音声を共有できません。`tabCapture` API がなく、`getDisplayMedia` もタブやシステムの音声を取り込まないためです。Tab Audio Share はこの不足を補います。
@@ -177,7 +177,7 @@ Firefox はタブの音声を共有できません。`tabCapture` API がなく�
 ## zh-CN — 简体中文
 
 ### Summary
-在 Firefox 中进行屏幕共享时，带**声音**共享浏览器标签页。Firefox 本身无法捕获标签页音频——本扩展添加了标签页选择菜单，让网站（Meet、Discord、视频通话）同时收到画面**和**声音。完全在本地运行。
+在 Firefox 中进行屏幕共享时，带声音共享浏览器标签页。Firefox 本身无法捕获标签页音频——本扩展添加了标签页选择菜单，让网站（Meet、Discord、视频通话）同时收到画面和声音。完全在本地运行。
 
 ### Description
 Firefox 无法共享标签页的声音：它没有 `tabCapture` API，`getDisplayMedia` 也不会捕获标签页或系统音频。Tab Audio Share 弥补了这一缺陷。
