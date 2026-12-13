@@ -11,9 +11,23 @@
     "message": "Share a tab with audio",
     "description": "Toolbar button tooltip"
   },
+  "actionStop": {
+    "message": "Stop sharing tab audio",
+    "description": "Toolbar button tooltip while a tab is being shared (click stops it)"
+  },
   "pickerSubtitle": {
     "message": "Tabs currently playing video/audio:",
     "description": "Picker subtitle above the tab list"
+  },
+  "pickerTarget": {
+    "message": "Will be shared into: $TAB$",
+    "description": "Picker window: which tab will receive the shared stream",
+    "placeholders": {
+      "tab": {
+        "content": "$1",
+        "example": "Video call"
+      }
+    }
   },
   "pickerEmpty": {
     "message": "No tabs are playing media. Start playback and try again.",

@@ -8,8 +8,22 @@
   "actionTitle": {
     "message": "带声音共享标签页"
   },
+  "actionStop": {
+    "message": "停止共享标签页",
+    "description": "Toolbar button tooltip while a tab is being shared (click stops it)"
+  },
   "pickerSubtitle": {
     "message": "正在播放视频/音频的标签页："
+  },
+  "pickerTarget": {
+    "message": "将共享到：$TAB$",
+    "description": "Picker window: which tab will receive the shared stream",
+    "placeholders": {
+      "tab": {
+        "content": "$1",
+        "example": "Video call"
+      }
+    }
   },
   "pickerEmpty": {
     "message": "没有正在播放媒体的标签页。请开始播放后重试。"

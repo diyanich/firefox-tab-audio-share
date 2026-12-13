@@ -8,8 +8,22 @@
   "actionTitle": {
     "message": "Compartilhar aba com áudio"
   },
+  "actionStop": {
+    "message": "Parar de compartilhar a aba",
+    "description": "Toolbar button tooltip while a tab is being shared (click stops it)"
+  },
   "pickerSubtitle": {
     "message": "Abas reproduzindo vídeo/áudio agora:"
+  },
+  "pickerTarget": {
+    "message": "Será compartilhado com: $TAB$",
+    "description": "Picker window: which tab will receive the shared stream",
+    "placeholders": {
+      "tab": {
+        "content": "$1",
+        "example": "Video call"
+      }
+    }
   },
   "pickerEmpty": {
     "message": "Nenhuma aba está reproduzindo mídia. Inicie a reprodução e tente novamente."

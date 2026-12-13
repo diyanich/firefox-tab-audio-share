@@ -8,8 +8,22 @@
   "actionTitle": {
     "message": "Udostępnij kartę z dźwiękiem"
   },
+  "actionStop": {
+    "message": "Zatrzymaj udostępnianie karty",
+    "description": "Toolbar button tooltip while a tab is being shared (click stops it)"
+  },
   "pickerSubtitle": {
     "message": "Karty, w których teraz odtwarzane jest wideo/audio:"
+  },
+  "pickerTarget": {
+    "message": "Zostanie udostępnione do: $TAB$",
+    "description": "Picker window: which tab will receive the shared stream",
+    "placeholders": {
+      "tab": {
+        "content": "$1",
+        "example": "Video call"
+      }
+    }
   },
   "pickerEmpty": {
     "message": "Brak kart z odtwarzanymi multimediami. Uruchom odtwarzanie i spróbuj ponownie."

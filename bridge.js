@@ -1,20 +1,20 @@
-// Tab Audio Share — bridge (MAIN-world страницы).
+// Tab Audio Share — bridge (MAIN-world страницы; объявлен в manifest с "world": "MAIN",
+// поэтому выполняется на document_start ДО скриптов сайта).
 // Переопределяет navigator.mediaDevices.getDisplayMedia на ЛЮБОМ сайте:
 //   вызов шаринга -> наш пикер -> либо captureStream() выбранной вкладки (видео+звук),
 //   либо родное окно Firefox. Сайт получает обычный MediaStream и ничего не знает о нас.
+//
+// Одна раздача = одна сессия с id (sid) от background. Всё, что не относится к текущей
+// сессии, игнорируется; при новой сессии / стопе / обрыве старое соединение закрывается.
 (function () {
-  if (window.__tabAudioShareBridge) return;
-  window.__tabAudioShareBridge = true;
-
   const TAG = "[TAS]";
   const log = (...a) => console.log(TAG, ...a);
 
   const pending = new Map(); // requestId -> { resolve, reject, constraints, orig }
   let reqSeq = 0;
-  let pc = null;
-  let resolvedOnce = false;
-  let activeRequestId = null;
-  let recvTimer = null;
+  // Текущая сессия этой вкладки:
+  // { sid, role, pc, tracks, iceQueue, requestId, timer, resolved }
+  let cur = null;
 
   const send = (payload) =>
     window.postMessage({ __tabAudioShare: true, dir: "to-bg", payload }, "*");
@@ -25,8 +25,7 @@
   const md = navigator.mediaDevices;
   if (md && typeof md.getDisplayMedia === "function") {
     const orig = md.getDisplayMedia.bind(md);
-    window.__tabAudioShareOrigGDM = orig;
-    md.getDisplayMedia = function (constraints) {
+    md.getDisplayMedia = function getDisplayMedia(constraints) {
       return new Promise((resolve, reject) => {
         const requestId = "r" + ++reqSeq;
         pending.set(requestId, { resolve, reject, constraints, orig });
@@ -34,70 +33,110 @@
         send({ type: "open-picker", requestId });
       });
     };
-    log("getDisplayMedia переопределён на", location.host);
-  } else {
-    log("getDisplayMedia отсутствует на", location.host);
   }
 
   window.addEventListener("message", (ev) => {
     if (ev.source !== window) return;
     const d = ev.data;
-    if (!d || !d.__tabAudioShare || d.dir !== "to-page") return;
+    if (!d || !d.__tabAudioShare || d.dir !== "to-page" || !d.payload) return;
     const msg = d.payload;
-    if (msg.type === "init") start(msg.role, msg.requestId);
+    if (msg.type === "init") start(msg);
     else if (msg.type === "signal") onSignal(msg);
-    else if (msg.type === "use-native") useNative(msg.requestId);
+    else if (msg.type === "stop") {
+      if (cur && msg.sid === cur.sid) teardown("остановлено расширением", false);
+    } else if (msg.type === "use-native") useNative(msg.requestId);
     else if (msg.type === "cancel") cancelReq(msg.requestId);
   });
 
-  function newPC() {
+  // Закрыть текущую сессию. notify=true — сообщить background (а он — второй вкладке).
+  function teardown(reason, notify) {
+    const c = cur;
+    if (!c) return;
+    cur = null;
+    log("стоп сессии:", reason);
+    clearTimeout(c.timer);
+    try { c.pc && c.pc.close(); } catch (e) {}
+    if (c.role === "sender") c.tracks.forEach((t) => { try { t.stop(); } catch (e) {} });
+    if (c.role === "receiver" && !c.resolved && c.requestId) {
+      const p = pending.get(c.requestId);
+      if (p) {
+        pending.delete(c.requestId);
+        p.reject(new DOMException("Tab Audio Share: " + reason, "AbortError"));
+      }
+    }
+    if (notify) send({ type: "stop", sid: c.sid });
+  }
+
+  function newPC(c) {
     // Локальный луп внутри одного браузера — host-кандидатов достаточно, STUN не нужен.
     const p = new RTCPeerConnection();
     p.onicecandidate = (e) => {
-      if (e.candidate) send({ type: "signal", kind: "ice", candidate: e.candidate.toJSON() });
+      if (e.candidate && cur === c)
+        send({ type: "signal", sid: c.sid, kind: "ice", candidate: e.candidate.toJSON() });
     };
-    p.oniceconnectionstatechange = () => log("ICE:", p.iceConnectionState);
-    p.onconnectionstatechange = () => log("PC:", p.connectionState);
+    const onState = () => {
+      const s = p.connectionState || p.iceConnectionState;
+      log("PC:", s);
+      // Вторая вкладка закрылась/перезагрузилась — соединение не вернётся.
+      if ((s === "failed" || s === "closed") && cur === c) teardown("соединение " + s, true);
+    };
+    p.onconnectionstatechange = onState;
+    p.oniceconnectionstatechange = onState;
     return p;
   }
 
-  async function start(role, requestId) {
-    log("init role=", role, "requestId=", requestId);
+  async function start(msg) {
+    if (typeof msg.sid !== "string") return;
+    teardown("новая сессия", false); // старое соединение этой вкладки не должно жить дальше
+    const c = {
+      sid: msg.sid,
+      role: msg.role === "sender" ? "sender" : "receiver",
+      pc: null,
+      tracks: [],
+      iceQueue: [],
+      requestId: msg.requestId || null,
+      timer: null,
+      resolved: false,
+    };
+    cur = c;
+    log("init role=", c.role, "sid=", c.sid);
     try {
-      if (role === "sender") {
+      c.pc = newPC(c);
+      if (c.role === "sender") {
         const el = pickMediaElement();
         if (!el) {
-          log("SENDER: играющее медиа не найдено");
-          return showAlert("errorNoMedia");
+          showAlert("errorNoMedia");
+          return teardown("играющее медиа не найдено", true);
         }
         const capture = el.captureStream || el.mozCaptureStream;
-        if (!capture) return showAlert("errorNoCapture");
-        const src = capture.call(el);
-        const tracks = src.getTracks();
+        if (!capture) {
+          showAlert("errorNoCapture");
+          return teardown("captureStream недоступен", true);
+        }
+        const tracks = capture.call(el).getTracks();
         log("SENDER: tracks=", tracks.map((t) => t.kind));
-        if (!tracks.length)
-          return showAlert("errorEmptyStream");
-        pc = newPC();
+        if (!tracks.length) {
+          showAlert("errorEmptyStream");
+          return teardown("пустой поток", true);
+        }
+        c.tracks = tracks;
         const out = new MediaStream(tracks);
-        tracks.forEach((t) => pc.addTrack(t, out));
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        log("SENDER: offer отправлен");
-        send({ type: "signal", kind: "sdp", sdp: sdpToPlain(pc.localDescription) });
+        tracks.forEach((t) => c.pc.addTrack(t, out));
+        const offer = await c.pc.createOffer();
+        await c.pc.setLocalDescription(offer);
+        if (cur !== c) return;
+        send({ type: "signal", sid: c.sid, kind: "sdp", sdp: sdpToPlain(c.pc.localDescription) });
       } else {
         // receiver — вызывающая вкладка
-        activeRequestId = requestId || null;
-        resolvedOnce = false;
-        pc = newPC();
-        pc.ontrack = (e) => {
-          log("RECEIVER: ontrack", e.track.kind);
-          if (resolvedOnce) return; // видео и аудио приходят как один stream
-          resolvedOnce = true;
-          if (recvTimer) clearTimeout(recvTimer);
+        c.pc.ontrack = (e) => {
+          if (c.resolved || cur !== c) return; // видео и аудио приходят как один stream
+          c.resolved = true;
+          clearTimeout(c.timer);
           const stream = (e.streams && e.streams[0]) || new MediaStream([e.track]);
-          const p = activeRequestId && pending.get(activeRequestId);
+          watchStop(stream, c);
+          const p = c.requestId && pending.get(c.requestId);
           if (p) {
-            pending.delete(activeRequestId);
+            pending.delete(c.requestId);
             log("RECEIVER: отдаю поток сайту");
             p.resolve(stream); // сайт получает поток из своего getDisplayMedia
           } else {
@@ -105,49 +144,58 @@
             window.dispatchEvent(new CustomEvent("tab-audio-share:track", { detail: { stream } }));
           }
         };
-        log("RECEIVER: жду трек…");
         // Спиннер не должен висеть вечно: если за 15с трек не пришёл — отклоняем.
-        recvTimer = setTimeout(() => {
-          if (resolvedOnce) return;
-          const p = activeRequestId && pending.get(activeRequestId);
-          log("RECEIVER: таймаут, трек не пришёл. ICE=", pc && pc.iceConnectionState);
-          if (p) {
-            pending.delete(activeRequestId);
-            p.reject(new DOMException("Tab Audio Share: no stream received (timeout).", "AbortError"));
-          }
+        c.timer = setTimeout(() => {
+          if (!c.resolved && cur === c) teardown("поток не пришёл (таймаут)", true);
         }, 15000);
       }
     } catch (err) {
       console.error(TAG, "start error", err);
+      if (cur === c) teardown("ошибка: " + err, true);
     }
   }
 
-  const iceQueue = [];
+  // Сайт закончил показ (остановил все полученные дорожки) -> закрываем раздачу,
+  // чтобы вкладка-источник не продолжала транслироваться.
+  function watchStop(stream, c) {
+    const tracks = new Set();
+    const check = () => {
+      if (cur === c && [...tracks].every((t) => t.readyState === "ended"))
+        teardown("сайт остановил показ", true);
+    };
+    const wrap = (t) => {
+      if (tracks.has(t)) return;
+      tracks.add(t);
+      const origStop = t.stop;
+      t.stop = function stop() {
+        origStop.call(this);
+        check();
+      };
+      t.addEventListener("ended", check);
+    };
+    stream.getTracks().forEach(wrap);
+    stream.addEventListener("addtrack", (e) => wrap(e.track));
+  }
+
   async function onSignal(msg) {
-    if (!pc) {
-      log("signal пришёл, но pc ещё нет:", msg.kind);
-      return;
-    }
+    const c = cur;
+    if (!c || msg.sid !== c.sid || !c.pc) return; // чужая/старая сессия
     try {
       if (msg.kind === "sdp") {
-        log("signal sdp", msg.sdp.type);
-        await pc.setRemoteDescription(msg.sdp);
-        if (msg.sdp.type === "offer") {
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          log("RECEIVER: answer отправлен");
-          send({ type: "signal", kind: "sdp", sdp: sdpToPlain(pc.localDescription) });
+        await c.pc.setRemoteDescription(msg.sdp);
+        if (msg.sdp.type === "offer" && c.role === "receiver") {
+          const answer = await c.pc.createAnswer();
+          await c.pc.setLocalDescription(answer);
+          if (cur !== c) return;
+          send({ type: "signal", sid: c.sid, kind: "sdp", sdp: sdpToPlain(c.pc.localDescription) });
         }
         // применяем ICE, накопившиеся до remoteDescription
-        while (iceQueue.length) {
-          try { await pc.addIceCandidate(iceQueue.shift()); } catch (e) { console.error(TAG, "ice flush", e); }
+        while (c.iceQueue.length) {
+          try { await c.pc.addIceCandidate(c.iceQueue.shift()); } catch (e) { console.error(TAG, "ice flush", e); }
         }
       } else if (msg.kind === "ice") {
-        if (!pc.remoteDescription) {
-          iceQueue.push(msg.candidate); // remoteDescription ещё не установлен — буферизуем
-        } else {
-          await pc.addIceCandidate(msg.candidate);
-        }
+        if (!c.pc.remoteDescription) c.iceQueue.push(msg.candidate);
+        else await c.pc.addIceCandidate(msg.candidate);
       }
     } catch (err) {
       console.error(TAG, "signal error", err);
