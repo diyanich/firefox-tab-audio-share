@@ -8,8 +8,22 @@
   "actionTitle": {
     "message": "タブを音声付きで共有"
   },
+  "actionStop": {
+    "message": "タブの共有を停止",
+    "description": "Toolbar button tooltip while a tab is being shared (click stops it)"
+  },
   "pickerSubtitle": {
     "message": "動画/音声を再生中のタブ："
+  },
+  "pickerTarget": {
+    "message": "共有先: $TAB$",
+    "description": "Picker window: which tab will receive the shared stream",
+    "placeholders": {
+      "tab": {
+        "content": "$1",
+        "example": "Video call"
+      }
+    }
   },
   "pickerEmpty": {
     "message": "メディアを再生中のタブがありません。再生を開始してからもう一度お試しください。"

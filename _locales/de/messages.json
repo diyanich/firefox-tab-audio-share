@@ -8,8 +8,22 @@
   "actionTitle": {
     "message": "Tab mit Ton teilen"
   },
+  "actionStop": {
+    "message": "Tab-Freigabe beenden",
+    "description": "Toolbar button tooltip while a tab is being shared (click stops it)"
+  },
   "pickerSubtitle": {
     "message": "Tabs, in denen gerade Video/Audio läuft:"
+  },
+  "pickerTarget": {
+    "message": "Wird geteilt mit: $TAB$",
+    "description": "Picker window: which tab will receive the shared stream",
+    "placeholders": {
+      "tab": {
+        "content": "$1",
+        "example": "Video call"
+      }
+    }
   },
   "pickerEmpty": {
     "message": "Keine Tabs mit laufender Wiedergabe. Starte die Wiedergabe und versuche es erneut."

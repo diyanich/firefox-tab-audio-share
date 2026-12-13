@@ -8,8 +8,22 @@
   "actionTitle": {
     "message": "Раздать вкладку со звуком"
   },
+  "actionStop": {
+    "message": "Остановить раздачу вкладки",
+    "description": "Toolbar button tooltip while a tab is being shared (click stops it)"
+  },
   "pickerSubtitle": {
     "message": "Вкладки, где сейчас играет видео/аудио:"
+  },
+  "pickerTarget": {
+    "message": "Поток получит: $TAB$",
+    "description": "Picker window: which tab will receive the shared stream",
+    "placeholders": {
+      "tab": {
+        "content": "$1",
+        "example": "Video call"
+      }
+    }
   },
   "pickerEmpty": {
     "message": "Нет вкладок с играющим медиа. Запусти воспроизведение и повтори."

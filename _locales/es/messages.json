@@ -8,8 +8,22 @@
   "actionTitle": {
     "message": "Compartir pestaña con audio"
   },
+  "actionStop": {
+    "message": "Dejar de compartir la pestaña",
+    "description": "Toolbar button tooltip while a tab is being shared (click stops it)"
+  },
   "pickerSubtitle": {
     "message": "Pestañas que están reproduciendo vídeo/audio:"
+  },
+  "pickerTarget": {
+    "message": "Se compartirá con: $TAB$",
+    "description": "Picker window: which tab will receive the shared stream",
+    "placeholders": {
+      "tab": {
+        "content": "$1",
+        "example": "Video call"
+      }
+    }
   },
   "pickerEmpty": {
     "message": "No hay pestañas reproduciendo contenido. Inicia la reproducción e inténtalo de nuevo."

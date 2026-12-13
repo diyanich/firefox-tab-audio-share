@@ -8,8 +8,22 @@
   "actionTitle": {
     "message": "Partager un onglet avec le son"
   },
+  "actionStop": {
+    "message": "Arrêter le partage de l’onglet",
+    "description": "Toolbar button tooltip while a tab is being shared (click stops it)"
+  },
   "pickerSubtitle": {
     "message": "Onglets qui lisent actuellement de la vidéo/de l’audio :"
+  },
+  "pickerTarget": {
+    "message": "Sera partagé vers : $TAB$",
+    "description": "Picker window: which tab will receive the shared stream",
+    "placeholders": {
+      "tab": {
+        "content": "$1",
+        "example": "Video call"
+      }
+    }
   },
   "pickerEmpty": {
     "message": "Aucun onglet ne lit de média. Lancez la lecture et réessayez."
