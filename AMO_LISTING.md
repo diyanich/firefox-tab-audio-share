@@ -45,13 +45,13 @@ into a web video call — with sound.
 screen share, tab audio, screen sharing, webrtc, video call, getdisplaymedia
 
 ## Privacy Policy URL / текст
-Загрузить содержимое PRIVACY.md (или разместить на chikad.chat/privacy-tab-audio).
+Загрузить содержимое PRIVACY.md (или разместить на chikad.ca/privacy-tab-audio).
 
 ## Support email
 diyanich@gmail.com
 
 ## Support site / Homepage
-https://chikad.chat
+https://chikad.ca
 
 ---
 
