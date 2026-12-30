@@ -66,5 +66,9 @@
   "controlPause": {
     "message": "Wstrzymaj udostępnianą kartę",
     "description": "Floating button on the call page: pause playback in the shared tab"
+  },
+  "unknownSite": {
+    "message": "nieznana strona",
+    "description": "Picker: shown instead of the site address when it cannot be determined"
   }
 }

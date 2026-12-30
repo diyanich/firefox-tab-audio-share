@@ -8,6 +8,7 @@
 // сессии, игнорируется; при новой сессии / стопе / обрыве старое соединение закрывается.
 (function () {
   const TAG = "[TAS]";
+  const PROTOCOL = "0.5.0"; // то же, что в content.js
   const log = (...a) => console.log(TAG, ...a);
 
   const pending = new Map(); // requestId -> { resolve, reject, constraints, orig }
@@ -17,7 +18,7 @@
   let cur = null;
 
   const send = (payload) =>
-    window.postMessage({ __tabAudioShare: true, dir: "to-bg", payload }, "*");
+    window.postMessage({ tabAudioShare: PROTOCOL, dir: "to-bg", payload }, "*");
   // Здесь нет browser.i18n — текст локализует и показывает content script по ключу из _locales.
   const showAlert = (key) => send({ type: "alert", key, sid: cur && cur.sid });
 
@@ -25,13 +26,21 @@
   // Только верхний фрейм. Во вложенных bridge нужен лишь как источник (встроенный плеер).
   const md = navigator.mediaDevices;
   if (window === window.top && md && typeof md.getDisplayMedia === "function") {
-    const orig = md.getDisplayMedia.bind(md);
+    // Из прототипа: в самом объекте после обновления расширения лежит перехват старой версии.
+    const orig = MediaDevices.prototype.getDisplayMedia.bind(md);
     md.getDisplayMedia = function getDisplayMedia(constraints) {
       return new Promise((resolve, reject) => {
         const requestId = "r" + ++reqSeq;
         pending.set(requestId, { resolve, reject, constraints, orig });
         log("getDisplayMedia перехвачен, requestId=", requestId);
         send({ type: "open-picker", requestId });
+        // content.js отвечает сразу. Молчит — расширения больше нет: сайт должен работать и без него.
+        setTimeout(() => {
+          const p = pending.get(requestId);
+          if (!p || p.acked) return;
+          pending.delete(requestId);
+          orig(constraints).then(resolve, reject);
+        }, 1000);
       });
     };
   }
@@ -39,11 +48,17 @@
   window.addEventListener("message", (ev) => {
     if (ev.source !== window) return;
     const d = ev.data;
-    if (!d || !d.__tabAudioShare || d.dir !== "to-page" || !d.payload) return;
+    if (!d || d.tabAudioShare !== PROTOCOL || d.dir !== "to-page" || !d.payload) return;
     const msg = d.payload;
     if (msg.type === "init") start(msg);
     else if (msg.type === "signal") onSignal(msg);
     else if (msg.type === "control") onControl(msg);
+    else if (msg.type === "ack") {
+      const p = pending.get(msg.requestId);
+      if (p) p.acked = true;
+    } else if (msg.type === "pong") {
+      if (cur && msg.sid === cur.sid) cur.missed = 0;
+    }
     else if (msg.type === "stop") {
       if (cur && msg.sid === cur.sid) teardown("остановлено расширением", false, msg.keepWindow);
     } else if (msg.type === "use-native") useNative(msg.requestId);
@@ -81,6 +96,7 @@
     cur = null;
     log("стоп сессии:", reason);
     clearTimeout(c.timer);
+    clearInterval(c.beat);
     if (c.unwatch) c.unwatch();
     try { c.pc && c.pc.close(); } catch (e) {}
     if (c.role === "sender") c.tracks.forEach((t) => { try { t.stop(); } catch (e) {} });
@@ -127,7 +143,6 @@
       role: msg.role === "sender" ? "sender" : "receiver",
       mode: msg.mode === "window" ? "window" : "tab",
       video: null, // mode "window": дорожка из родного окна Firefox
-      audio: null, // mode "window": звук выбранной вкладки
       out: [], // что отдали сайту
       over: new Set(), // дорожки, о конце которых сайт уже знает
       pc: null,
@@ -136,8 +151,16 @@
       requestId: msg.requestId || null,
       timer: null,
       resolved: false,
+      beat: null,
+      missed: 0,
     };
     cur = c;
+    // Расширение отключили посреди показа: остановить раздачу больше некому.
+    c.beat = setInterval(() => {
+      if (cur !== c) return clearInterval(c.beat);
+      if (c.missed++ >= 2) return teardown("расширение отключено", false);
+      send({ type: "ping", sid: c.sid });
+    }, 2000);
     log("init role=", c.role, "sid=", c.sid);
     try {
       c.pc = newPC(c);
@@ -174,21 +197,25 @@
           if (c.resolved || cur !== c) return; // видео и аудио приходят как один stream
           clearTimeout(c.timer);
           if (c.mode === "window") {
-            if (e.track.kind === "audio") c.audio = e.track;
-            return deliverWindow(c);
+            if (e.track.kind !== "audio" || !c.video) return;
+            return deliver(c, new MediaStream([c.video, e.track]));
           }
           deliver(c, (e.streams && e.streams[0]) || new MediaStream([e.track]));
         };
-        if (c.mode === "window") pickWindow(c);
-        // Спиннер не должен висеть вечно: если за 15с трек не пришёл — отклоняем.
-        c.timer = setTimeout(() => {
-          if (!c.resolved && cur === c) teardown("поток не пришёл (таймаут)", true);
-        }, 15000);
+        if (c.mode === "window") pickWindow(c); // окно можно выбирать сколько угодно
+        else limitWait(c);
       }
     } catch (err) {
       console.error(TAG, "start error", err);
       if (cur === c) teardown("ошибка: " + err, true);
     }
+  }
+
+  // Спиннер не должен висеть вечно: если за 15с трек не пришёл — отклоняем.
+  function limitWait(c) {
+    c.timer = setTimeout(() => {
+      if (!c.resolved && cur === c) teardown("поток не пришёл (таймаут)", true);
+    }, 15000);
   }
 
   function deliver(c, stream) {
@@ -221,7 +248,8 @@
         video.addEventListener("ended", () => {
           if (cur === c && !c.resolved) teardown("показ окна остановлен", true);
         });
-        deliverWindow(c);
+        limitWait(c);
+        send({ type: "ready", sid: c.sid }); // теперь можно включать звук вкладки
       },
       (err) => {
         if (cur !== c) return;
@@ -231,10 +259,6 @@
         teardown("окно не выбрано", true);
       }
     );
-  }
-
-  function deliverWindow(c) {
-    if (c.video && c.audio && !c.resolved) deliver(c, new MediaStream([c.video, c.audio]));
   }
 
   // Firefox открывает своё окно только в первые секунды после клика (дальше InvalidStateError).

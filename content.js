@@ -11,11 +11,22 @@
 // и content.js принимают только сообщения с меткой того документа, с которым всё началось.
 // Страница метку не видит: в MAIN-world она не передаётся. (randomUUID нет на http-страницах.)
 const DOC = Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join("-");
+// Версия в метке сообщений: после обновления расширения в открытых вкладках живёт и старый
+// bridge.js, он не должен откликаться на новые сообщения. Проверяет release.sh.
+const PROTOCOL = "0.5.0";
 const toBackground = (msg) => browser.runtime.sendMessage({ ...msg, doc: DOC }).catch(() => {});
+
+// Раздача, в которой участвует этот документ. Ушли со страницы — останавливаем отсюда:
+// bridge.js живёт среди скриптов сайта, и вредоносный сайт может не дать ему это сделать.
+let session = null;
+window.addEventListener("pagehide", () => {
+  if (session) toBackground({ type: "stop", sid: session });
+  session = null;
+});
 
 // --- messaging background -> ... ---
 browser.runtime.onMessage.addListener((msg) => {
-  if (msg && msg.type === "get-doc") return Promise.resolve(DOC);
+  if (msg && msg.type === "get-doc") return Promise.resolve({ doc: DOC, origin: self.origin });
   if (!msg || msg.doc !== DOC) return Promise.resolve(false);
   if (msg.type === "alert") {
     // не держим ответ, пока открыто окно alert
@@ -27,7 +38,12 @@ browser.runtime.onMessage.addListener((msg) => {
     showControl(msg.sid, msg.paused);
     return Promise.resolve(true);
   }
-  if (msg.type === "stop") hideControl();
+  if (msg.type === "init") session = msg.sid;
+  if (msg.type === "stop") {
+    if (session === msg.sid) session = null;
+    hideControl();
+    hideClick();
+  }
   const { doc, ...payload } = msg;
   toBridge(payload);
   return Promise.resolve(true);
@@ -52,7 +68,7 @@ const ALERT_KEYS = new Set(["errorNoMedia", "errorNoCapture", "errorEmptyStream"
 window.addEventListener("message", (ev) => {
   if (ev.source !== window) return;
   const d = ev.data;
-  if (!d || !d.__tabAudioShare || d.dir !== "to-bg") return;
+  if (!d || d.tabAudioShare !== PROTOCOL || d.dir !== "to-bg") return;
   const p = d.payload;
   if (!p || typeof p !== "object") return;
 
@@ -64,7 +80,14 @@ window.addEventListener("message", (ev) => {
     return;
   }
 
+  // Нет ответа — расширение отключили или удалили, а bridge.js остался в странице.
+  if (p.type === "ping") {
+    if (session && p.sid === session) toBridge({ type: "pong", sid: session });
+    return;
+  }
+
   if (p.type === "open-picker") {
+    toBridge({ type: "ack", requestId: p.requestId });
     // Как и родной getDisplayMedia: только в ответ на действие пользователя.
     // Состояние активации документа страница подделать не может.
     if (!navigator.userActivation || !navigator.userActivation.isActive) {
@@ -81,7 +104,7 @@ window.addEventListener("message", (ev) => {
   if (p.type === "hide-click") return hideClick();
 
   // "control" от страницы не пересылаем: сайт не должен управлять чужой вкладкой.
-  if (p.type === "signal" || p.type === "stop" || p.type === "player") {
+  if (p.type === "signal" || p.type === "stop" || p.type === "player" || p.type === "ready") {
     toBackground(p);
   }
   // остальные типы (в т.ч. "pick") от страницы не пересылаются
@@ -121,6 +144,8 @@ function askClick(requestId) {
     ev.stopPropagation();
     hideClick();
     toBridge({ type, requestId });
+    // Отмену сообщаем сами, не полагаясь на страницу.
+    if (type === "click-cancel" && session) toBackground({ type: "stop", sid: session });
   };
   go.onclick = done("clicked");
   no.onclick = done("click-cancel");
@@ -152,6 +177,13 @@ function showControl(sid, paused) {
   const label = t_(paused ? "controlPlay" : "controlPause");
   control.button.title = label;
   control.button.setAttribute("aria-label", label);
+}
+
+// Элемент лежит в странице: сайт мог растянуть его или сделать прозрачным, чтобы поймать клик.
+function isIntact(host) {
+  const r = host.getBoundingClientRect();
+  const st = getComputedStyle(host);
+  return Math.round(r.width) === 48 && Math.round(r.height) === 48 && st.opacity === "1" && st.filter === "none";
 }
 
 function makeControl() {
@@ -196,7 +228,7 @@ function makeControl() {
   button.onpointerup = button.onpointercancel = () => (drag = null);
   button.onclick = (ev) => {
     ev.stopPropagation();
-    if (!ev.isTrusted || !control) return;
+    if (!ev.isTrusted || !control || !isIntact(host)) return;
     if (moved) return (moved = false);
     toBackground({ type: "control", sid: control.sid, action: control.paused ? "play" : "pause" });
   };
@@ -211,5 +243,5 @@ function makeControl() {
 
 // послать сообщение своему же bridge (в MAIN-world этой вкладки)
 function toBridge(payload) {
-  window.postMessage({ __tabAudioShare: true, dir: "to-page", payload }, "*");
+  window.postMessage({ tabAudioShare: PROTOCOL, dir: "to-page", payload }, "*");
 }

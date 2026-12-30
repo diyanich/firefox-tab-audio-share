@@ -66,5 +66,9 @@
   "controlPause": {
     "message": "共有中のタブを一時停止",
     "description": "Floating button on the call page: pause playback in the shared tab"
+  },
+  "unknownSite": {
+    "message": "不明なサイト",
+    "description": "Picker: shown instead of the site address when it cannot be determined"
   }
 }

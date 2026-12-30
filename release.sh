@@ -23,6 +23,8 @@ EXTRA=$(cd "$T/ext" && find . -type f | sed 's#^\./##' | grep -vE '^(manifest\.j
 # Личные данные, ключи, выполнение чужого кода, сеть
 BAD=$(cd "$T/ext" && grep -rnIE '@(gmail|icloud|me|yahoo)\.|/Users/|BEGIN [A-Z ]*PRIVATE KEY|api[_-]?(key|secret)|\beval\(|new Function|innerHTML|insertAdjacentHTML|document\.write|\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|importScripts' . || true)
 [ -z "$BAD" ] || fail "подозрительное в коде: $BAD"
+# Метка сообщений = версия (см. PROTOCOL в content.js)
+[ "$(grep -hoE 'PROTOCOL = "[0-9.]+"' "$T/ext/content.js" "$T/ext/bridge.js" | sort -u)" = "PROTOCOL = \"$VER\"" ] || fail "PROTOCOL в content.js и bridge.js не равен версии"
 # Все надписи есть на всех языках
 node -e 'const fs=require("fs"),d=process.argv[1]+"/_locales/",k=l=>Object.keys(JSON.parse(fs.readFileSync(d+l+"/messages.json"))).sort().join();for(const l of fs.readdirSync(d))if(k(l)!==k("en")){console.error(l);process.exit(1)}' "$T/ext" || fail "не хватает перевода"
 # Новые права только осознанно: поправить и здесь
@@ -30,12 +32,12 @@ node -e 'const m=require(process.argv[1]);const got=JSON.stringify([m.permission
 
 echo "$NAME $VER (опубликована $LIVE): линтер и Firefox, около минуты…"
 npx --yes "$WEB_EXT" lint --source-dir "$T/ext" >"$T/lint.txt" 2>&1 & P=("$!"); N=(lint)
-for part in a b c d e f security; do node test/firefox.mjs "$T/ext" $part >"$T/$part.txt" 2>&1 & P+=("$!"); N+=($part); done
+for part in a b c d e f g h i security; do node test/firefox.mjs "$T/ext" $part >"$T/$part.txt" 2>&1 & P+=("$!"); N+=($part); done
 ( sleep 150; kill "${P[@]}" 2>/dev/null ) >/dev/null 2>&1 & DOG=$!
 OK=1
 for i in "${!P[@]}"; do wait "${P[$i]}" || { OK=0; echo "НЕ ПРОШЛО: ${N[$i]}"; }; done
 kill $DOG 2>/dev/null || true
-grep -hE '^(PASS|FAIL|HARNESS)' "$T"/{a,b,c,d,e,f,security}.txt | cut -c1-110 || true
+grep -hE '^(PASS|FAIL|HARNESS)' "$T"/{a,b,c,d,e,f,g,h,i,security}.txt | cut -c1-110 || true
 [ $OK = 1 ] || { cat "$T/lint.txt"; fail "проверки"; }
 grep -qE '^errors +0 *$' "$T/lint.txt" || { cat "$T/lint.txt"; fail "линтер"; }
 

@@ -57,7 +57,7 @@ function route(msg, sender) {
   // Только верхний фрейм: иначе встроенный фрейм обошёл бы запрет display-capture.
   if (msg.type === "open-picker") {
     if (sender.frameId !== 0 || typeof msg.doc !== "string") return;
-    const caller = { tabId, frameId: 0, doc: msg.doc };
+    const caller = { tabId, frameId: 0, doc: msg.doc, origin: sender.origin };
     return openPicker(caller, typeof msg.requestId === "string" ? msg.requestId : null);
   }
 
@@ -66,6 +66,13 @@ function route(msg, sender) {
     const signal = cleanSignal(msg, isSource ? "offer" : "answer");
     if (signal) sendTo(isSource ? s.caller : s.source, signal);
     return;
+  }
+
+  // «Окно + звук»: окно выбрано, только теперь включаем источник звука. До этого, в том числе
+  // после «Отмена» на втором шаге, сайт не получает ничего.
+  if (msg.type === "ready" && inSession && isCaller && s.mode === "window" && !s.started) {
+    s.started = true;
+    return save().then(() => startSource(s));
   }
 
   // Кнопка «пауза» на странице звонка (её рисует и нажатие принимает content.js, не сайт)
@@ -102,24 +109,39 @@ function sendTo(p, msg) {
 }
 
 async function getTopDoc(tabId) {
-  const doc = await browser.tabs
+  const r = await browser.tabs
     .sendMessage(tabId, { type: "get-doc" }, { frameId: 0 })
     .catch(() => null);
-  return typeof doc === "string" ? { tabId, frameId: 0, doc } : null;
+  return r && typeof r.doc === "string" ? { tabId, frameId: 0, doc: r.doc, origin: r.origin } : null;
 }
 
 // Сигналинг приходит от страницы, а уходит на страницу другого сайта: пропускаем только
 // известные поля известных типов, чтобы через расширение нельзя было передать ничего другого.
+//
+// У сайта с доступом к микрофону Firefox не прячет настоящие адреса компьютера в сети. Странице-
+// источнику их не отдаём (sdpType "answer"): она отвечает на проверки, пришедшие от вызывающей.
+const HIDDEN_ADDRESS = /^candidate:\S+ \d+ \S+ \d+ [\w-]+\.local /i;
+
+function hideAddresses(sdp) {
+  return sdp
+    .split(/\r?\n/)
+    .filter((l) => !l.startsWith("a=candidate:") || HIDDEN_ADDRESS.test(l.slice(2)))
+    .filter((l) => !/^a=rtcp:\d+ IN /.test(l))
+    .map((l) => (l.startsWith("c=") ? "c=IN IP4 0.0.0.0" : l))
+    .join("\r\n");
+}
+
 function cleanSignal(msg, sdpType) {
   const base = { type: "signal", sid: msg.sid, kind: msg.kind };
   if (msg.kind === "sdp") {
     const d = msg.sdp;
     if (!d || d.type !== sdpType || typeof d.sdp !== "string" || !d.sdp.startsWith("v=0")) return null;
-    return { ...base, sdp: { type: d.type, sdp: d.sdp } };
+    return { ...base, sdp: { type: d.type, sdp: sdpType === "answer" ? hideAddresses(d.sdp) : d.sdp } };
   }
   if (msg.kind === "ice") {
     const c = msg.candidate;
     if (!c || typeof c.candidate !== "string" || !/^(candidate:|$)/.test(c.candidate)) return null;
+    if (sdpType === "answer" && c.candidate && !HIDDEN_ADDRESS.test(c.candidate)) return null;
     const candidate = { candidate: c.candidate };
     if (typeof c.sdpMid === "string") candidate.sdpMid = c.sdpMid;
     if (Number.isInteger(c.sdpMLineIndex)) candidate.sdpMLineIndex = c.sdpMLineIndex;
@@ -149,16 +171,26 @@ async function stopSession(keepWindow = false) {
 async function startSession(source, caller, requestId, mode) {
   await stopSession(); // одна раздача за раз: прежнюю закрываем полностью
   const sid = crypto.randomUUID();
-  state.session = { sid, source, caller };
+  const s = (state.session = { sid, source, caller, mode, started: mode !== "window" });
   await save();
   updateBadge();
   console.log("[TAS bg] pick: источник", source.tabId, "фрейм", source.frameId, "-> вызвавшая", caller.tabId);
   focusTab(caller.tabId);
-  const ok =
-    (await sendTo(caller, { type: "init", role: "receiver", sid, requestId, mode })) &&
-    (await sendTo(source, { type: "init", role: "sender", sid, mode }));
-  // Плеер исчез или страница сменилась, пока был открыт пикер.
-  if (!ok && state.session && state.session.sid === sid) await stopSession();
+  // Страница сменилась, пока был открыт пикер.
+  if (!(await sendTo(caller, { type: "init", role: "receiver", sid, requestId, mode }))) {
+    if (isCurrent(s)) await stopSession();
+    return;
+  }
+  if (mode !== "window") await startSource(s);
+}
+
+const isCurrent = (s) => !!state.session && state.session.sid === s.sid;
+
+async function startSource(s) {
+  if (!isCurrent(s)) return; // успели остановить
+  const ok = await sendTo(s.source, { type: "init", role: "sender", sid: s.sid, mode: s.mode });
+  // Плеер исчез, пока был открыт пикер.
+  if (!ok && isCurrent(s)) await stopSession();
 }
 
 function updateBadge() {
@@ -179,7 +211,23 @@ function focusTab(tabId) {
 
 // --- пикер в отдельном окне расширения ---
 
+const opening = new Set(); // вкладки, для которых пикер прямо сейчас открывается
+
+// Один клик — один пикер, даже если сайт вызвал getDisplayMedia много раз подряд.
 async function openPicker(caller, requestId) {
+  if (opening.has(caller.tabId)) {
+    if (requestId) sendTo(caller, { type: "cancel", requestId });
+    return;
+  }
+  opening.add(caller.tabId);
+  try {
+    await createPicker(caller, requestId);
+  } finally {
+    opening.delete(caller.tabId);
+  }
+}
+
+async function createPicker(caller, requestId) {
   const callerTabId = caller.tabId;
   // Не плодим окна: прежний пикер этой вкладки закрываем как отменённый.
   for (const [id, p] of Object.entries(state.pickers)) {
@@ -196,7 +244,8 @@ async function openPicker(caller, requestId) {
     requestId,
     windowId: null,
     tabs,
-    callerTitle: tab ? describeTab(tab) : "",
+    callerHost: hostOf(caller.origin),
+    callerTitle: (tab && tab.title) || "",
   };
   state.pickers[pickerId] = entry;
   await save();
@@ -219,13 +268,14 @@ async function openPicker(caller, requestId) {
   }
 }
 
-// Адрес сайта впереди: заголовок страница пишет себе сама и может назваться чем угодно.
-function describeTab(tab) {
-  let host = "";
+// Заголовок страница пишет себе сама и может назваться чем угодно, поэтому показываем адрес.
+// Берём origin документа, а не url вкладки: у blob: и about:blank адреса в url нет.
+function hostOf(origin) {
   try {
-    host = new URL(tab.url).host;
-  } catch (e) {}
-  return [host, tab.title].filter(Boolean).join(" — ");
+    return new URL(origin).host;
+  } catch (e) {
+    return "";
+  }
 }
 
 function handlePickerPage(msg) {
@@ -233,8 +283,8 @@ function handlePickerPage(msg) {
   if (!p) return null;
 
   if (msg.type === "picker-get") {
-    const tabs = p.tabs.map(({ id, title, favIconUrl }) => ({ id, title, favIconUrl }));
-    return { tabs, callerTitle: p.callerTitle, isGDM: !!p.requestId };
+    const tabs = p.tabs.map(({ id, title, host, favIconUrl }) => ({ id, title, host, favIconUrl }));
+    return { tabs, callerHost: p.callerHost, callerTitle: p.callerTitle, isGDM: !!p.requestId };
   }
   if (msg.type === "pick") {
     // Только из того, что реально показали пользователю, и не саму вызывающую вкладку.
@@ -283,6 +333,7 @@ async function collectMediaTabs(excludeTabId) {
           best && {
             id: t.id,
             title: t.title || t.url,
+            host: hostOf(t.url),
             favIconUrl: t.favIconUrl,
             audible: best.audible,
             source: { tabId: t.id, frameId: best.frameId, doc: best.doc },

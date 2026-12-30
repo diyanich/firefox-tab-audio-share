@@ -66,5 +66,9 @@
   "controlPause": {
     "message": "Pausar a aba compartilhada",
     "description": "Floating button on the call page: pause playback in the shared tab"
+  },
+  "unknownSite": {
+    "message": "site desconhecido",
+    "description": "Picker: shown instead of the site address when it cannot be determined"
   }
 }

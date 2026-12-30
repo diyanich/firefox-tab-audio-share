@@ -19,9 +19,8 @@ document.addEventListener("keydown", (e) => {
   const data = await send({ type: "picker-get" }).catch(() => null);
   if (!data) return window.close(); // пикер уже неактуален
 
-  if (data.callerTitle) {
-    document.getElementById("target").textContent = t_("pickerTarget", [data.callerTitle]);
-  }
+  document.getElementById("target").textContent = t_("pickerTarget", [data.callerHost || t_("unknownSite")]);
+  document.getElementById("callerTitle").textContent = data.callerTitle;
   document.getElementById("native").hidden = !data.isGDM;
 
   // Окно открывается по клику на сайте и может оказаться прямо под курсором: первые мгновения
@@ -51,6 +50,10 @@ document.addEventListener("keydown", (e) => {
     const label = document.createElement("span");
     label.textContent = tab.title;
     name.appendChild(label);
+    const site = document.createElement("div");
+    site.className = "site";
+    site.textContent = tab.host;
+    row.appendChild(site);
     const actions = document.createElement("div");
     actions.className = "actions";
     row.appendChild(actions);
@@ -67,7 +70,14 @@ document.addEventListener("keydown", (e) => {
     if (data.isGDM) add("window", "pickerWindow", "window");
     list.appendChild(row);
   }
-  guarded.forEach((el) => (el.disabled = true));
-  setTimeout(() => guarded.forEach((el) => (el.disabled = false)), 700);
+  // То же при каждом возвращении фокуса: сайт мог накрыть меню своим окном и убрать его.
+  let timer;
+  const arm = () => {
+    clearTimeout(timer);
+    guarded.forEach((el) => (el.disabled = true));
+    timer = setTimeout(() => guarded.forEach((el) => (el.disabled = false)), 700);
+  };
+  arm();
+  window.addEventListener("focus", arm);
   document.getElementById("cancel").focus();
 })();

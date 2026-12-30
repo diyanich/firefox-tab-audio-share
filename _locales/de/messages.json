@@ -66,5 +66,9 @@
   "controlPause": {
     "message": "Wiedergabe im geteilten Tab anhalten",
     "description": "Floating button on the call page: pause playback in the shared tab"
+  },
+  "unknownSite": {
+    "message": "unbekannte Website",
+    "description": "Picker: shown instead of the site address when it cannot be determined"
   }
 }

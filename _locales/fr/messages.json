@@ -66,5 +66,9 @@
   "controlPause": {
     "message": "Mettre l’onglet partagé en pause",
     "description": "Floating button on the call page: pause playback in the shared tab"
+  },
+  "unknownSite": {
+    "message": "site inconnu",
+    "description": "Picker: shown instead of the site address when it cannot be determined"
   }
 }

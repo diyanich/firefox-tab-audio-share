@@ -6,14 +6,16 @@ body {
   font: 14px system-ui, sans-serif;
 }
 #title { font-weight: 600; margin-bottom: 4px; }
-#target { opacity: .75; font-size: 12px; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#target:empty { display: none; }
+/* Адрес сайта показываем целиком: обрезка прячет настоящий домен в конце. */
+#target { font-size: 13px; overflow-wrap: anywhere; }
+#callerTitle { opacity: .6; font-size: 12px; margin-bottom: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #subtitle { opacity: .6; margin-bottom: 12px; font-size: 12px; }
 .empty { opacity: .7; margin-bottom: 12px; }
 .row { background: #2a2a33; border-radius: 8px; padding: 10px; margin-bottom: 8px; }
 .name { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .name img { width: 18px; height: 18px; flex: 0 0 auto; }
 .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site { opacity: .6; font-size: 12px; margin: -4px 0 8px; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .actions button {
   flex: 1 1 auto; background: #41414f; border: 0; color: #eee; border-radius: 6px; padding: 8px 10px;

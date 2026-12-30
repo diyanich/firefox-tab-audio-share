@@ -66,5 +66,9 @@
   "controlPause": {
     "message": "暂停共享的标签页",
     "description": "Floating button on the call page: pause playback in the shared tab"
+  },
+  "unknownSite": {
+    "message": "未知网站",
+    "description": "Picker: shown instead of the site address when it cannot be determined"
   }
 }
