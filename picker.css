@@ -10,14 +10,16 @@ body {
 #target:empty { display: none; }
 #subtitle { opacity: .6; margin-bottom: 12px; font-size: 12px; }
 .empty { opacity: .7; margin-bottom: 12px; }
-.row {
-  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; cursor: pointer;
-  background: #2a2a33; border: 0; color: #eee; border-radius: 8px; padding: 10px; margin-bottom: 8px;
-  font: inherit;
+.row { background: #2a2a33; border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+.name { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.name img { width: 18px; height: 18px; flex: 0 0 auto; }
+.name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions button {
+  flex: 1 1 auto; background: #41414f; border: 0; color: #eee; border-radius: 6px; padding: 8px 10px;
+  cursor: pointer; font: inherit; font-size: 13px;
 }
-.row:hover, .row:focus-visible { background: #34343f; }
-.row img { width: 18px; height: 18px; flex: 0 0 auto; }
-.row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.actions button:hover:enabled, .actions button:focus-visible { background: #55556a; }
 #footer { display: flex; gap: 8px; margin-top: 6px; }
 #native { flex: 1; background: #3a3a46; border: 0; color: #eee; border-radius: 8px; padding: 9px; cursor: pointer; font: inherit; }
 #cancel { background: transparent; border: 1px solid #555; color: #bbb; border-radius: 8px; padding: 9px 14px; cursor: pointer; font: inherit; }

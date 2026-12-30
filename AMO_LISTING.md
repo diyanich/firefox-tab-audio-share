@@ -21,6 +21,9 @@ are currently playing media. Pick one, and the website receives a normal video s
 **with the tab's audio included** — just like Chrome's "share tab audio". There is
 always a "use Firefox's native picker" option too.
 
+You can also show **any window or the whole screen with the sound of a tab**: choose the tab
+whose sound you want, then choose the window in Firefox's own dialog.
+
 **How it works (fully local):** it captures the chosen tab's HTML5 `<video>/<audio>`
 via `captureStream()` and relays it to the requesting tab through a local WebRTC
 connection inside your own browser. Nothing is sent to any server.
@@ -32,8 +35,8 @@ into a web video call — with sound.
 • Works with HTML5 `<video>/<audio>` only.
 • DRM content (Netflix, Disney+, Spotify, etc.) cannot be captured.
 • System audio and non-media page sound are not captured.
-• Captures the tab's media element, not the full page render; for a full-page capture
-  choose the native Firefox picker (but then without tab audio — a Firefox limitation).
+• "Video with sound" captures the tab's media element, not the full page. To show a whole
+  page, window or screen, pick "Window or screen + this tab's sound".
 
 **Privacy:** no data collection, no telemetry, no remote servers. See privacy policy.
 

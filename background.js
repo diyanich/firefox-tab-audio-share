@@ -75,7 +75,8 @@ function route(msg, sender) {
   }
 
   // Одна из вкладок сессии закончила раздачу (сайт остановил показ, обрыв, ошибка)
-  if (msg.type === "stop" && inSession) return stopSession();
+  // Исчез только источник звука — выбранное в Firefox окно продолжает показываться.
+  if (msg.type === "stop" && inSession) return stopSession(isSource);
   // "pick" и любые другие типы от вкладок игнорируются.
 }
 
@@ -118,19 +119,22 @@ function cleanSignal(msg, sdpType) {
 
 // --- раздача ---
 
-async function stopSession() {
+// keepWindow — не гасить картинку окна, если раздавали «окно + звук вкладки».
+async function stopSession(keepWindow = false) {
   const s = state.session;
   if (!s) return;
   state.session = null;
   await save();
   updateBadge();
   console.log("[TAS bg] стоп раздачи", s.sid);
-  const stop = { type: "stop", sid: s.sid };
+  const stop = { type: "stop", sid: s.sid, keepWindow };
   sendTo(s.source, stop);
   sendTo(s.caller, stop);
 }
 
-async function startSession(source, caller, requestId) {
+// mode: "tab" — видео и звук вкладки; "window" — звук вкладки, а картинку вызывающая страница
+// берёт из родного окна Firefox.
+async function startSession(source, caller, requestId, mode) {
   await stopSession(); // одна раздача за раз: прежнюю закрываем полностью
   const sid = crypto.randomUUID();
   state.session = { sid, source, caller };
@@ -139,8 +143,8 @@ async function startSession(source, caller, requestId) {
   console.log("[TAS bg] pick: источник", source.tabId, "фрейм", source.frameId, "-> вызвавшая", caller.tabId);
   focusTab(caller.tabId);
   const ok =
-    (await sendTo(caller, { type: "init", role: "receiver", sid, requestId })) &&
-    (await sendTo(source, { type: "init", role: "sender", sid }));
+    (await sendTo(caller, { type: "init", role: "receiver", sid, requestId, mode })) &&
+    (await sendTo(source, { type: "init", role: "sender", sid, mode }));
   // Плеер исчез или страница сменилась, пока был открыт пикер.
   if (!ok && state.session && state.session.sid === sid) await stopSession();
 }
@@ -224,13 +228,15 @@ function handlePickerPage(msg) {
     // Только из того, что реально показали пользователю, и не саму вызывающую вкладку.
     const tab = p.tabs.find((t) => t.id === msg.sourceTabId);
     if (!tab || tab.id === p.caller.tabId) return;
-    return finishPicker(msg.pickerId, "pick", tab.source);
+    // «окно + звук» возможно только как ответ на getDisplayMedia сайта.
+    const mode = msg.mode === "window" && p.requestId ? "window" : "tab";
+    return finishPicker(msg.pickerId, "pick", tab.source, mode);
   }
   if (msg.type === "picker-native") return finishPicker(msg.pickerId, "native");
   if (msg.type === "picker-cancel") return finishPicker(msg.pickerId, "cancel");
 }
 
-async function finishPicker(pickerId, outcome, source) {
+async function finishPicker(pickerId, outcome, source, mode) {
   const p = state.pickers[pickerId];
   if (!p) return;
   delete state.pickers[pickerId]; // до закрытия окна, чтобы onRemoved не отменил повторно
@@ -238,7 +244,7 @@ async function finishPicker(pickerId, outcome, source) {
 
   if (p.windowId != null) browser.windows.remove(p.windowId).catch(() => {});
 
-  if (outcome === "pick") return startSession(source, p.caller, p.requestId);
+  if (outcome === "pick") return startSession(source, p.caller, p.requestId, mode);
   if (!p.requestId) return; // ручной запуск с иконки: отвечать сайту не на что
   const type = outcome === "native" ? "use-native" : "cancel";
   if (type === "use-native") focusTab(p.caller.tabId);
@@ -298,7 +304,7 @@ async function probeTab(tabId) {
 browser.tabs.onRemoved.addListener(async (tabId) => {
   await ready;
   const s = state.session;
-  if (s && (tabId === s.source.tabId || tabId === s.caller.tabId)) await stopSession();
+  if (s && (tabId === s.source.tabId || tabId === s.caller.tabId)) await stopSession(true);
   for (const [id, p] of Object.entries(state.pickers)) {
     if (p.caller.tabId === tabId) await finishPicker(id, "cancel");
   }

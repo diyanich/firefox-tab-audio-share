@@ -36,20 +36,35 @@ document.addEventListener("keydown", (e) => {
     list.appendChild(empty);
   }
   for (const tab of data.tabs) {
-    const row = document.createElement("button");
+    const row = document.createElement("div");
     row.className = "row";
+    const name = document.createElement("div");
+    name.className = "name";
+    row.appendChild(name);
     // Только встроенные иконки: по сети расширение не ходит никуда.
     if (tab.favIconUrl && tab.favIconUrl.startsWith("data:")) {
       const img = document.createElement("img");
       img.src = tab.favIconUrl;
       img.alt = "";
-      row.appendChild(img);
+      name.appendChild(img);
     }
     const label = document.createElement("span");
     label.textContent = tab.title;
-    row.appendChild(label);
-    row.onclick = () => send({ type: "pick", sourceTabId: tab.id });
-    guarded.push(row);
+    name.appendChild(label);
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    row.appendChild(actions);
+    const add = (cls, key, mode) => {
+      const b = document.createElement("button");
+      b.className = cls;
+      b.textContent = t_(key);
+      b.setAttribute("aria-label", `${tab.title}: ${t_(key)}`);
+      b.onclick = () => send({ type: "pick", sourceTabId: tab.id, mode });
+      guarded.push(b);
+      actions.appendChild(b);
+    };
+    add("video", "pickerVideo", "tab");
+    if (data.isGDM) add("window", "pickerWindow", "window");
     list.appendChild(row);
   }
   guarded.forEach((el) => (el.disabled = true));

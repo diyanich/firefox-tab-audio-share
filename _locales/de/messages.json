@@ -42,5 +42,21 @@
   },
   "errorEmptyStream": {
     "message": "Tab Audio Share: Der Stream ist leer (vermutlich DRM – Netflix u. Ä. werden nicht unterstützt)."
+  },
+  "pickerVideo": {
+    "message": "Video mit Ton",
+    "description": "Button on a tab: share its video with sound"
+  },
+  "pickerWindow": {
+    "message": "Fenster oder Bildschirm + Ton dieses Tabs",
+    "description": "Button on a tab: share a window or screen chosen in Firefox’s own dialog, with this tab’s sound"
+  },
+  "clickTitle": {
+    "message": "Noch ein Klick, um auszuwählen, was gezeigt wird",
+    "description": "Shown on the page when Firefox needs one more click before its own dialog can open"
+  },
+  "clickButton": {
+    "message": "Fenster oder Bildschirm wählen",
+    "description": "Button: open Firefox’s own window/screen dialog"
   }
 }

@@ -70,11 +70,64 @@ window.addEventListener("message", (ev) => {
     return;
   }
 
+  // Firefox открывает своё окно только в первые секунды после клика. Если выбирали дольше —
+  // просим ещё один клик. Подделка с сайта безвредна: кнопка лишь открывает окно Firefox.
+  if (p.type === "need-click") return askClick(String(p.requestId));
+  if (p.type === "hide-click") return hideClick();
+
   if (p.type === "signal" || p.type === "stop") {
     toBackground(p);
   }
   // остальные типы (в т.ч. "pick") от страницы не пересылаются
 });
+
+let clickHost = null;
+function hideClick() {
+  if (clickHost) clickHost.remove();
+  clickHost = null;
+}
+
+// Закрытый shadow DOM: сайт не меняет надписи и стили; popover — поверх диалогов сайта.
+function askClick(requestId) {
+  hideClick();
+  if (window !== window.top) return;
+  const host = (clickHost = document.createElement("div"));
+  host.popover = "manual";
+  host.style.cssText =
+    "all:initial;position:fixed;inset:0;width:100vw;height:100vh;margin:0;padding:0;border:0;background:rgba(0,0,0,.55);z-index:2147483647";
+  const root = host.attachShadow({ mode: "closed" });
+  const make = (tag, css, text) => {
+    const el = document.createElement(tag);
+    el.style.cssText = css;
+    if (text) el.textContent = text;
+    return el;
+  };
+  const card = make(
+    "div",
+    "position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(380px,90vw);padding:20px;border-radius:12px;background:#1c1c22;color:#eee;font:15px system-ui,sans-serif;text-align:center"
+  );
+  card.setAttribute("role", "dialog");
+  const btn = "display:block;width:100%;padding:11px;border-radius:8px;font:inherit;cursor:pointer;";
+  const go = make("button", btn + "margin:16px 0 8px;border:0;background:#4a6cf7;color:#fff", t_("clickButton"));
+  const no = make("button", btn + "border:1px solid #555;background:transparent;color:#bbb", t_("pickerCancel"));
+  const done = (type) => (ev) => {
+    if (!ev.isTrusted) return;
+    ev.stopPropagation();
+    hideClick();
+    toBridge({ type, requestId });
+  };
+  go.onclick = done("clicked");
+  no.onclick = done("click-cancel");
+  card.onkeydown = (ev) => {
+    ev.stopPropagation(); // горячие клавиши сайта не должны срабатывать
+    if (ev.key === "Escape") done("click-cancel")(ev);
+  };
+  card.append(make("div", "font-weight:600", "Tab Audio Share"), make("div", "margin-top:8px", t_("clickTitle")), go, no);
+  root.append(card);
+  document.documentElement.append(host);
+  host.showPopover();
+  go.focus();
+}
 
 // послать сообщение своему же bridge (в MAIN-world этой вкладки)
 function toBridge(payload) {

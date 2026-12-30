@@ -23,17 +23,19 @@ EXTRA=$(cd "$T/ext" && find . -type f | sed 's#^\./##' | grep -vE '^(manifest\.j
 # Личные данные, ключи, выполнение чужого кода, сеть
 BAD=$(cd "$T/ext" && grep -rnIE '@(gmail|icloud|me|yahoo)\.|/Users/|BEGIN [A-Z ]*PRIVATE KEY|api[_-]?(key|secret)|\beval\(|new Function|innerHTML|insertAdjacentHTML|document\.write|\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|importScripts' . || true)
 [ -z "$BAD" ] || fail "подозрительное в коде: $BAD"
+# Все надписи есть на всех языках
+node -e 'const fs=require("fs"),d=process.argv[1]+"/_locales/",k=l=>Object.keys(JSON.parse(fs.readFileSync(d+l+"/messages.json"))).sort().join();for(const l of fs.readdirSync(d))if(k(l)!==k("en")){console.error(l);process.exit(1)}' "$T/ext" || fail "не хватает перевода"
 # Новые права только осознанно: поправить и здесь
 node -e 'const m=require(process.argv[1]);const got=JSON.stringify([m.permissions,m.host_permissions,m.optional_permissions||[],m.web_accessible_resources||[],m.externally_connectable||null,m.content_security_policy||null,m.browser_specific_settings.gecko.id]);const want=JSON.stringify([["tabs","storage","scripting"],["<all_urls>"],[],[],null,null,"tab-audio-share@chikad.chat"]);if(got!==want){console.error(got);process.exit(1)}' "$T/ext/manifest.json" || fail "изменились права или id"
 
 echo "$NAME $VER (опубликована $LIVE): линтер и Firefox, около минуты…"
 npx --yes "$WEB_EXT" lint --source-dir "$T/ext" >"$T/lint.txt" 2>&1 & P=("$!"); N=(lint)
-for part in a b c security; do node test/firefox.mjs "$T/ext" $part >"$T/$part.txt" 2>&1 & P+=("$!"); N+=($part); done
+for part in a b c d e security; do node test/firefox.mjs "$T/ext" $part >"$T/$part.txt" 2>&1 & P+=("$!"); N+=($part); done
 ( sleep 150; kill "${P[@]}" 2>/dev/null ) >/dev/null 2>&1 & DOG=$!
 OK=1
 for i in "${!P[@]}"; do wait "${P[$i]}" || { OK=0; echo "НЕ ПРОШЛО: ${N[$i]}"; }; done
 kill $DOG 2>/dev/null || true
-grep -hE '^(PASS|FAIL|HARNESS)' "$T"/{a,b,c,security}.txt | cut -c1-110 || true
+grep -hE '^(PASS|FAIL|HARNESS)' "$T"/{a,b,c,d,e,security}.txt | cut -c1-110 || true
 [ $OK = 1 ] || { cat "$T/lint.txt"; fail "проверки"; }
 grep -qE '^errors +0 *$' "$T/lint.txt" || { cat "$T/lint.txt"; fail "линтер"; }
 
