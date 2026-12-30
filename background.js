@@ -68,6 +68,18 @@ function route(msg, sender) {
     return;
   }
 
+  // Кнопка «пауза» на странице звонка (её рисует и нажатие принимает content.js, не сайт)
+  if (msg.type === "control" && inSession && isCaller) {
+    if (msg.action === "play" || msg.action === "pause") {
+      sendTo(s.source, { type: "control", sid: s.sid, action: msg.action });
+    }
+    return;
+  }
+  if (msg.type === "player" && inSession && isSource) {
+    sendTo(s.caller, { type: "player", sid: s.sid, paused: msg.paused === true });
+    return;
+  }
+
   // Вложенный фрейм может не иметь права на alert — показывает верхний фрейм той же вкладки
   if (msg.type === "alert" && inSession && isSource) {
     getTopDoc(tabId).then((top) => top && sendTo(top, { type: "alert", key: msg.key }));

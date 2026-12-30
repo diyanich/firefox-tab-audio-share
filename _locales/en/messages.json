@@ -68,5 +68,13 @@
   "clickButton": {
     "message": "Choose a window or screen",
     "description": "Button: open Firefox’s own window/screen dialog"
+  },
+  "controlPlay": {
+    "message": "Play the shared tab",
+    "description": "Floating button on the call page: resume playback in the shared tab"
+  },
+  "controlPause": {
+    "message": "Pause the shared tab",
+    "description": "Floating button on the call page: pause playback in the shared tab"
   }
 }

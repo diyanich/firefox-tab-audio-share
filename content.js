@@ -23,6 +23,11 @@ browser.runtime.onMessage.addListener((msg) => {
     return Promise.resolve(true);
   }
   // init/signal/use-native/cancel -> в MAIN-world bridge
+  if (msg.type === "player") {
+    showControl(msg.sid, msg.paused);
+    return Promise.resolve(true);
+  }
+  if (msg.type === "stop") hideControl();
   const { doc, ...payload } = msg;
   toBridge(payload);
   return Promise.resolve(true);
@@ -75,7 +80,8 @@ window.addEventListener("message", (ev) => {
   if (p.type === "need-click") return askClick(String(p.requestId));
   if (p.type === "hide-click") return hideClick();
 
-  if (p.type === "signal" || p.type === "stop") {
+  // "control" от страницы не пересылаем: сайт не должен управлять чужой вкладкой.
+  if (p.type === "signal" || p.type === "stop" || p.type === "player") {
     toBackground(p);
   }
   // остальные типы (в т.ч. "pick") от страницы не пересылаются
@@ -127,6 +133,80 @@ function askClick(requestId) {
   document.documentElement.append(host);
   host.showPopover();
   go.focus();
+}
+
+// --- пауза/воспроизведение вкладки-источника со страницы звонка ---
+let control = null; // { host, button, path, sid, paused }
+
+function hideControl() {
+  if (control) control.host.remove();
+  control = null;
+}
+
+function showControl(sid, paused) {
+  if (window !== window.top) return;
+  if (!control) control = makeControl();
+  control.sid = sid;
+  control.paused = paused;
+  control.path.setAttribute("d", paused ? "M8 5v14l11-7z" : "M6 5h4v14H6zM14 5h4v14h-4z");
+  const label = t_(paused ? "controlPlay" : "controlPause");
+  control.button.title = label;
+  control.button.setAttribute("aria-label", label);
+}
+
+function makeControl() {
+  const host = document.createElement("div");
+  host.popover = "manual";
+  host.style.cssText =
+    "all:initial;position:fixed;inset:auto auto 24px 24px;width:48px;height:48px;margin:0;padding:0;border:0;background:none;overflow:visible;z-index:2147483647";
+  const root = host.attachShadow({ mode: "closed" });
+  const button = document.createElement("button");
+  button.style.cssText =
+    "display:flex;align-items:center;justify-content:center;width:48px;height:48px;padding:0;border:1px solid #666;border-radius:50%;background:#1c1c22;color:#eee;cursor:pointer;touch-action:none;box-shadow:0 2px 10px rgba(0,0,0,.4)";
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "24");
+  svg.setAttribute("fill", "currentColor");
+  const path = document.createElementNS(ns, "path");
+  svg.append(path);
+  button.append(svg);
+  root.append(button);
+
+  // Кнопку можно перетащить, если она закрыла что-то нужное.
+  let drag = null;
+  let moved = false;
+  button.onpointerdown = (ev) => {
+    if (!ev.isTrusted || ev.button !== 0) return;
+    const r = host.getBoundingClientRect();
+    drag = { x: ev.clientX, y: ev.clientY, left: r.left, top: r.top };
+    moved = false;
+    button.setPointerCapture(ev.pointerId);
+  };
+  button.onpointermove = (ev) => {
+    if (!drag) return;
+    const dx = ev.clientX - drag.x;
+    const dy = ev.clientY - drag.y;
+    if (!moved && Math.hypot(dx, dy) < 5) return;
+    moved = true;
+    const left = Math.min(Math.max(0, drag.left + dx), innerWidth - 48);
+    const top = Math.min(Math.max(0, drag.top + dy), innerHeight - 48);
+    host.style.inset = `${top}px auto auto ${left}px`;
+  };
+  button.onpointerup = button.onpointercancel = () => (drag = null);
+  button.onclick = (ev) => {
+    ev.stopPropagation();
+    if (!ev.isTrusted || !control) return;
+    if (moved) return (moved = false);
+    toBackground({ type: "control", sid: control.sid, action: control.paused ? "play" : "pause" });
+  };
+  button.onkeydown = (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") ev.stopPropagation(); // горячие клавиши сайта
+    moved = false;
+  };
+  document.documentElement.append(host);
+  host.showPopover();
+  return { host, button, path, sid: null, paused: false };
 }
 
 // послать сообщение своему же bridge (в MAIN-world этой вкладки)

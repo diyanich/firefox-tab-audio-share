@@ -43,12 +43,35 @@
     const msg = d.payload;
     if (msg.type === "init") start(msg);
     else if (msg.type === "signal") onSignal(msg);
+    else if (msg.type === "control") onControl(msg);
     else if (msg.type === "stop") {
       if (cur && msg.sid === cur.sid) teardown("остановлено расширением", false, msg.keepWindow);
     } else if (msg.type === "use-native") useNative(msg.requestId);
     else if (msg.type === "clicked" || msg.type === "click-cancel") onClickAnswer(msg);
     else if (msg.type === "cancel") cancelReq(msg.requestId);
   });
+
+  // --- пауза/воспроизведение со страницы звонка (роль sender) ---
+  const PLAYER_EVENTS = ["play", "pause", "ended"];
+
+  function watchPlayer(c, el) {
+    const report = () => {
+      if (cur === c) send({ type: "player", sid: c.sid, paused: el.paused || el.ended });
+    };
+    PLAYER_EVENTS.forEach((n) => el.addEventListener(n, report));
+    c.unwatch = () => PLAYER_EVENTS.forEach((n) => el.removeEventListener(n, report));
+    c.player = { el, report };
+    report();
+  }
+
+  function onControl(msg) {
+    const c = cur;
+    if (!c || msg.sid !== c.sid || !c.player) return;
+    const { el, report } = c.player;
+    if (msg.action === "pause") el.pause();
+    // Firefox может запретить запуск, если во вкладке ни разу не нажимали: вернём верный значок.
+    else if (msg.action === "play") Promise.resolve(el.play()).catch(report);
+  }
 
   // Закрыть текущую сессию. notify=true — сообщить background (а он — второй вкладке).
   // keepWindow — пропал только звук вкладки: окно, выбранное в Firefox, показываем дальше.
@@ -58,6 +81,7 @@
     cur = null;
     log("стоп сессии:", reason);
     clearTimeout(c.timer);
+    if (c.unwatch) c.unwatch();
     try { c.pc && c.pc.close(); } catch (e) {}
     if (c.role === "sender") c.tracks.forEach((t) => { try { t.stop(); } catch (e) {} });
     if (c.role === "receiver" && !c.resolved) {
@@ -137,6 +161,7 @@
           return teardown("пустой поток", true);
         }
         c.tracks = tracks;
+        watchPlayer(c, el);
         const out = new MediaStream(tracks);
         tracks.forEach((t) => c.pc.addTrack(t, out));
         const offer = await c.pc.createOffer();

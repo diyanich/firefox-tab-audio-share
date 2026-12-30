@@ -58,5 +58,13 @@
   "clickButton": {
     "message": "选择窗口或屏幕",
     "description": "Button: open Firefox’s own window/screen dialog"
+  },
+  "controlPlay": {
+    "message": "播放共享的标签页",
+    "description": "Floating button on the call page: resume playback in the shared tab"
+  },
+  "controlPause": {
+    "message": "暂停共享的标签页",
+    "description": "Floating button on the call page: pause playback in the shared tab"
   }
 }

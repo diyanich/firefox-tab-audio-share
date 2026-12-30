@@ -2,13 +2,13 @@ import net from 'net'; import http from 'http'; import {spawn} from 'child_proce
 const LAN=Object.values(os.networkInterfaces()).flat().find(x=>x.family==='IPv4'&&!x.internal).address;
 import path from 'path';
 // Проверка расширения в настоящем Firefox (headless, отдельный временный профиль).
-//   node test/firefox.mjs <папка расширения> <a|b|c|d|e|security>
+//   node test/firefox.mjs <папка расширения> <a|b|c|d|e|f|security>
 // a, b, c — работа (картинка и звук доходят), d, e — «окно + звук вкладки» (родное окно Firefox в
 // headless не появляется, его заменяет подделка с тем же правилом 5 секунд), security — атаки с вредоносных страниц.
 // Окном расширения Marionette управлять не может, поэтому во ВРЕМЕННУЮ копию picker.js
 // дописывается помощник, который нажимает строки. В само расширение он не попадает.
 const [,,SRC,PART]=process.argv;
-if(!SRC||!['a','b','c','d','e','security'].includes(PART)){console.error('usage: node test/firefox.mjs <dir> <a|b|c|d|e|security>');process.exit(2)}
+if(!SRC||!['a','b','c','d','e','f','security'].includes(PART)){console.error('usage: node test/firefox.mjs <dir> <a|b|c|d|e|f|security>');process.exit(2)}
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tas-'));const EXT=dir+'/ext';fs.mkdirSync(EXT);
 for(const f of['manifest.json','background.js','bridge.js','content.js','picker.html','picker.css','picker.js','icons','_locales'])fs.cpSync(path.join(SRC,f),path.join(EXT,f),{recursive:true});
 const CP=20000+Math.floor(Math.random()*8000);const PORT=28400+Math.floor(Math.random()*500);
@@ -121,14 +121,16 @@ try{
   // 6. через сигналинг нельзя передать постороннее на чужую страницу
   await js(`forge({type:'signal',sid:'${sid}',kind:'junk',x:'SMUGGLED1'});forge({type:'signal',sid:'${sid}',kind:'ice',candidate:{candidate:'',x:'SMUGGLED2'},y:'SMUGGLED3'});forge({type:'signal',sid:'${sid}',kind:'sdp',sdp:{type:'offer',sdp:'SMUGGLED4'}})`);await sleep(600);
   await sw(tabs.spy);const sm=(await js('return seen.join()')).match(/SMUGGLED\d/g);ok('no foreign data reaches the source page',!sm,sm||'');
+  await js(`forge({type:'control',sid:'${sid}',action:'pause'})`);await frame();await js(`forge({type:'control',sid:'${sid}',action:'pause'})`);await sleep(500);
+  await sw(tabs.spy);ok('sites cannot control the source player',(await js('return seen.join()')).includes('"control"')===false&&(await js('return v.paused'))===false);
   // 7. вкладка-источник ушла на другую страницу: новая не получает данных сессии
   await cmd('WebDriver:Navigate',{url:B+'/evil'});await sw(call);await js(`forge({type:'signal',sid:'${sid}',kind:'ice',candidate:{candidate:'candidate:1 1 UDP 1 1.2.3.4 9 typ host',sdpMid:'0',sdpMLineIndex:0}})`);await sleep(600);
   await sw(tabs.spy);ok('page replacing the source gets no session data',!(await js('return seen.join()')).includes('sid'));
  };
  if(PART==='security'){await open('spy');await open('evil')}
- else for(const n of 'de'.includes(PART)?['top','embed']:['onlymuted','top','embed','nested','sandbox'])await open(n);
+ else for(const n of 'def'.includes(PART)?['top','embed']:['onlymuted','top','embed','nested','sandbox'])await open(n);
  await sleep(27000);
- for(const T of{a:['TOP','EMBED'],b:['NESTED','SANDBOX'],c:[],d:[],e:[],security:[]}[PART]){const r=await share(T);ok('picture and sound: '+T,good(r),JSON.stringify(r))
+ for(const T of{a:['TOP','EMBED'],b:['NESTED','SANDBOX'],c:[],d:[],e:[],f:[],security:[]}[PART]){const r=await share(T);ok('picture and sound: '+T,good(r),JSON.stringify(r))
   if(T==='EMBED'&&r.rows)ok('silent tab is last',r.rows.at(-1)==='ONLYMUTED')}
  if(PART==='security')await security();
  const mark=()=>js(`mark()`);
@@ -140,6 +142,22 @@ try{
   await js('window.deny=1');r=await share('TOP','window');ok('refusal in the Firefox window reaches the site',/NotAllowedError/.test(r.st),r.st);await js('window.deny=0');
   r=await share('TOP','video');await mark();await close('top');await sw(call);await sleep(900);ok('tab closed: the site is told',(await state())==='audio:ended,video:ended ended=audio,video',await state());
   r=await share('EMBED','window');await mark();await close('embed');await sw(call);await sleep(900);ok('sound tab closed: the window stays',(await state())==='audio:ended,video:live ended=audio',await state());
+ }
+ // кнопка «пауза» в закрытом shadow DOM: жмём настоящим указателем по её месту
+ const at=()=>js(`const h=document.documentElement.lastElementChild;if(!h.matches('div:popover-open'))return null;const r=h.getBoundingClientRect();return[r.left+24,r.top+24,h.shadowRoot===null]`);
+ const point=(acts)=>cmd('WebDriver:PerformActions',{actions:[{type:'pointer',id:'m',parameters:{pointerType:'mouse'},actions:acts}]});
+ const mv=(x,y)=>({type:'pointerMove',x:Math.round(x),y:Math.round(y),duration:60}),dn={type:'pointerDown',button:0},up={type:'pointerUp',button:0};
+ const loud=()=>js(`const a=new AudioContext();await a.resume();const n=a.createAnalyser();a.createMediaStreamSource(new MediaStream(s.getAudioTracks())).connect(n);await new Promise(r=>setTimeout(r,900));const f=new Float32Array(n.fftSize);n.getFloatTimeDomainData(f);a.close();return Math.sqrt(f.reduce((x,y)=>x+y*y,0)/f.length)`);
+ if(PART==='f'){
+  let r=await share('EMBED','video');ok('share for the pause test',good(r),r.st);
+  const paused=async()=>{await sw(tabs.embed);const e=(await cmd('WebDriver:FindElements',{using:'css selector',value:'iframe'}))[1];await cmd('WebDriver:SwitchToFrame',{element:Object.values(e)[0]});const p=await js('return v.paused');await sw(call);return p};
+  let p=await at();ok('pause button is on the call page, closed to the site',!!p&&p[2]===true,JSON.stringify(p));
+  await js(`forge2=a=>postMessage({__tabAudioShare:true,dir:'to-bg',payload:{type:'control',sid:(window.sidSeen||''),action:a}},'*');const h=document.documentElement.lastElementChild;h.click();h.dispatchEvent(new PointerEvent('click',{bubbles:true,composed:true}));forge2('pause')`);await sleep(500);
+  ok('the site cannot pause the tab itself',(await paused())===false);
+  await point([mv(p[0],p[1]),dn,up]);await sleep(700);const q=await loud();ok('pause stops the player and the sound',(await paused())===true&&q<0.001,'rms='+q);
+  await point([mv(p[0],p[1]),dn,up]);await sleep(900);const l=await loud();ok('play resumes the player and the sound',(await paused())===false&&l>0.01,'rms='+l);
+  await point([mv(p[0],p[1]),dn,mv(p[0]+80,p[1]-60),mv(p[0]+160,p[1]-120),up]);await sleep(400);const m=await at();ok('dragging moves the button and does not pause',m&&Math.abs(m[0]-p[0]-160)<3&&Math.abs(m[1]-p[1]+120)<3&&(await paused())===false,JSON.stringify(m));
+  await js(`s.getTracks().forEach(t=>t.stop())`);await sleep(600);ok('button disappears when the share ends',(await at())===null);
  }
  if(PART==='e'){
   let r=await share('TOP','window',5200,ENTER);ok('slow choice: one more click, then picture and sound',r.asked===true&&blue(r)&&r.rms>0.01,JSON.stringify(r));

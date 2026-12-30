@@ -58,5 +58,13 @@
   "clickButton": {
     "message": "Wybierz okno lub ekran",
     "description": "Button: open Firefox’s own window/screen dialog"
+  },
+  "controlPlay": {
+    "message": "Odtwórz udostępnianą kartę",
+    "description": "Floating button on the call page: resume playback in the shared tab"
+  },
+  "controlPause": {
+    "message": "Wstrzymaj udostępnianą kartę",
+    "description": "Floating button on the call page: pause playback in the shared tab"
   }
 }

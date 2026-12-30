@@ -58,5 +58,13 @@
   "clickButton": {
     "message": "Elegir ventana o pantalla",
     "description": "Button: open Firefox’s own window/screen dialog"
+  },
+  "controlPlay": {
+    "message": "Reproducir la pestaña compartida",
+    "description": "Floating button on the call page: resume playback in the shared tab"
+  },
+  "controlPause": {
+    "message": "Pausar la pestaña compartida",
+    "description": "Floating button on the call page: pause playback in the shared tab"
   }
 }

@@ -58,5 +58,13 @@
   "clickButton": {
     "message": "Выбрать окно или экран",
     "description": "Button: open Firefox’s own window/screen dialog"
+  },
+  "controlPlay": {
+    "message": "Включить видео во вкладке",
+    "description": "Floating button on the call page: resume playback in the shared tab"
+  },
+  "controlPause": {
+    "message": "Поставить вкладку на паузу",
+    "description": "Floating button on the call page: pause playback in the shared tab"
   }
 }
