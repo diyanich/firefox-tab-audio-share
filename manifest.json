@@ -5,7 +5,7 @@
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "author": "ChikaD",
-  "homepage_url": "https://chikad.chat",
+  "homepage_url": "https://chikad.ca",
   "browser_specific_settings": {
     "gecko": {
       "id": "tab-audio-share@chikad.chat",
