@@ -7,14 +7,25 @@
 // дальше в background уходят только "open-picker" (и только при жесте пользователя),
 // "signal" и "stop". Выбор вкладки делается в отдельном окне расширения (picker.html).
 
+// Метка именно этого документа. Вкладка могла уйти на другую страницу, поэтому и background,
+// и content.js принимают только сообщения с меткой того документа, с которым всё началось.
+// Страница метку не видит: в MAIN-world она не передаётся. (randomUUID нет на http-страницах.)
+const DOC = Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join("-");
+const toBackground = (msg) => browser.runtime.sendMessage({ ...msg, doc: DOC }).catch(() => {});
+
 // --- messaging background -> ... ---
 browser.runtime.onMessage.addListener((msg) => {
-  if (msg && msg.type === "alert") {
-    if (ALERT_KEYS.has(msg.key)) alert(t_(msg.key));
-    return;
+  if (msg && msg.type === "get-doc") return Promise.resolve(DOC);
+  if (!msg || msg.doc !== DOC) return Promise.resolve(false);
+  if (msg.type === "alert") {
+    // не держим ответ, пока открыто окно alert
+    if (ALERT_KEYS.has(msg.key)) setTimeout(() => alert(t_(msg.key)));
+    return Promise.resolve(true);
   }
   // init/signal/use-native/cancel -> в MAIN-world bridge
-  toBridge(msg);
+  const { doc, ...payload } = msg;
+  toBridge(payload);
+  return Promise.resolve(true);
 });
 
 function tasProbeMedia() {
@@ -26,7 +37,7 @@ function tasProbeMedia() {
   const area = Math.max(
     ...(audible.length ? audible : els).map((e) => (e.videoWidth || 0) * (e.videoHeight || 0))
   );
-  return { audible: audible.length > 0, area };
+  return { doc: DOC, audible: audible.length > 0, area };
 }
 
 const t_ = (key) => browser.i18n.getMessage(key) || key;
@@ -43,7 +54,7 @@ window.addEventListener("message", (ev) => {
   // bridge живёт в MAIN-world без browser.i18n — локализованный alert показывает content.js верхнего фрейма
   if (p.type === "alert") {
     if (ALERT_KEYS.has(p.key)) {
-      browser.runtime.sendMessage({ type: "alert", sid: p.sid, key: p.key }).catch(() => {});
+      toBackground({ type: "alert", sid: p.sid, key: p.key });
     }
     return;
   }
@@ -55,12 +66,12 @@ window.addEventListener("message", (ev) => {
       toBridge({ type: "cancel", requestId: p.requestId });
       return;
     }
-    browser.runtime.sendMessage({ type: "open-picker", requestId: String(p.requestId) }).catch(() => {});
+    toBackground({ type: "open-picker", requestId: String(p.requestId) });
     return;
   }
 
   if (p.type === "signal" || p.type === "stop") {
-    browser.runtime.sendMessage(p).catch(() => {});
+    toBackground(p);
   }
   // остальные типы (в т.ч. "pick") от страницы не пересылаются
 });

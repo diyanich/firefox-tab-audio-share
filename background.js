@@ -14,9 +14,11 @@
 
 const PICKER_URL = browser.runtime.getURL("picker.html");
 
-// session: { sid, sourceTabId, sourceFrameId, callerTabId } | null
+// Участник: { tabId, frameId, doc }. doc — метка документа из content.js: если вкладка ушла на
+//   другую страницу, новая не получит ни потока, ни сигналинга и ничего не сможет прислать.
+// session: { sid, source, caller } | null
 //   Источник может быть во вложенном фрейме (встроенный плеер), вызывающая — всегда верхний.
-// pickers: pickerId -> { callerTabId, requestId, windowId, tabs: [{ id, frameId, … }], callerTitle }
+// pickers: pickerId -> { caller, requestId, windowId, tabs: [{ id, title, …, source }], callerTitle }
 let state = { session: null, pickers: {} };
 const ready = browser.storage.session
   .get("state")
@@ -46,28 +48,29 @@ function route(msg, sender) {
   const tabId = sender.tab && sender.tab.id;
   if (tabId == null) return;
   const s = state.session;
-  const frameId = sender.frameId;
-  const isSource = !!s && tabId === s.sourceTabId && frameId === s.sourceFrameId;
-  const isCaller = !!s && tabId === s.callerTabId && frameId === 0;
+  const is = (p) => tabId === p.tabId && sender.frameId === p.frameId && msg.doc === p.doc;
+  const isSource = !!s && is(s.source);
+  const isCaller = !!s && is(s.caller);
   const inSession = !!s && msg.sid === s.sid && (isSource || isCaller);
 
   // Сайт вызвал getDisplayMedia (content script уже проверил жест пользователя)
   // Только верхний фрейм: иначе встроенный фрейм обошёл бы запрет display-capture.
   if (msg.type === "open-picker") {
-    if (frameId !== 0) return;
-    return openPicker(tabId, typeof msg.requestId === "string" ? msg.requestId : null);
+    if (sender.frameId !== 0 || typeof msg.doc !== "string") return;
+    const caller = { tabId, frameId: 0, doc: msg.doc };
+    return openPicker(caller, typeof msg.requestId === "string" ? msg.requestId : null);
   }
 
   // Релей сигналинга только внутри текущей сессии и только между её вкладками
   if (msg.type === "signal" && inSession) {
-    if (isSource) sendToFrame(s.callerTabId, 0, msg);
-    else sendToFrame(s.sourceTabId, s.sourceFrameId, msg);
+    const signal = cleanSignal(msg, isSource ? "offer" : "answer");
+    if (signal) sendTo(isSource ? s.caller : s.source, signal);
     return;
   }
 
   // Вложенный фрейм может не иметь права на alert — показывает верхний фрейм той же вкладки
   if (msg.type === "alert" && inSession && isSource) {
-    sendToFrame(tabId, 0, { type: "alert", key: msg.key });
+    getTopDoc(tabId).then((top) => top && sendTo(top, { type: "alert", key: msg.key }));
     return;
   }
 
@@ -76,12 +79,41 @@ function route(msg, sender) {
   // "pick" и любые другие типы от вкладок игнорируются.
 }
 
-// Всегда с явным frameId: без него сообщение получили бы все фреймы вкладки.
-function sendToFrame(tabId, frameId, msg) {
-  return browser.tabs.sendMessage(tabId, msg, { frameId }).then(
-    () => true,
+// true — сообщение принял именно тот документ. Всегда с явным frameId: без него сообщение
+// получили бы все фреймы вкладки.
+function sendTo(p, msg) {
+  return browser.tabs.sendMessage(p.tabId, { ...msg, doc: p.doc }, { frameId: p.frameId }).then(
+    (r) => r === true,
     () => false
   );
+}
+
+async function getTopDoc(tabId) {
+  const doc = await browser.tabs
+    .sendMessage(tabId, { type: "get-doc" }, { frameId: 0 })
+    .catch(() => null);
+  return typeof doc === "string" ? { tabId, frameId: 0, doc } : null;
+}
+
+// Сигналинг приходит от страницы, а уходит на страницу другого сайта: пропускаем только
+// известные поля известных типов, чтобы через расширение нельзя было передать ничего другого.
+function cleanSignal(msg, sdpType) {
+  const base = { type: "signal", sid: msg.sid, kind: msg.kind };
+  if (msg.kind === "sdp") {
+    const d = msg.sdp;
+    if (!d || d.type !== sdpType || typeof d.sdp !== "string" || !d.sdp.startsWith("v=0")) return null;
+    return { ...base, sdp: { type: d.type, sdp: d.sdp } };
+  }
+  if (msg.kind === "ice") {
+    const c = msg.candidate;
+    if (!c || typeof c.candidate !== "string" || !/^(candidate:|$)/.test(c.candidate)) return null;
+    const candidate = { candidate: c.candidate };
+    if (typeof c.sdpMid === "string") candidate.sdpMid = c.sdpMid;
+    if (Number.isInteger(c.sdpMLineIndex)) candidate.sdpMLineIndex = c.sdpMLineIndex;
+    if (typeof c.usernameFragment === "string") candidate.usernameFragment = c.usernameFragment;
+    return { ...base, candidate };
+  }
+  return null;
 }
 
 // --- раздача ---
@@ -94,21 +126,22 @@ async function stopSession() {
   updateBadge();
   console.log("[TAS bg] стоп раздачи", s.sid);
   const stop = { type: "stop", sid: s.sid };
-  sendToFrame(s.sourceTabId, s.sourceFrameId, stop);
-  sendToFrame(s.callerTabId, 0, stop);
+  sendTo(s.source, stop);
+  sendTo(s.caller, stop);
 }
 
-async function startSession(source, callerTabId, requestId) {
+async function startSession(source, caller, requestId) {
   await stopSession(); // одна раздача за раз: прежнюю закрываем полностью
   const sid = crypto.randomUUID();
-  state.session = { sid, sourceTabId: source.id, sourceFrameId: source.frameId, callerTabId };
+  state.session = { sid, source, caller };
   await save();
   updateBadge();
-  console.log("[TAS bg] pick: источник", source.id, "фрейм", source.frameId, "-> вызвавшая", callerTabId);
-  focusTab(callerTabId);
-  await sendToFrame(callerTabId, 0, { type: "init", role: "receiver", sid, requestId });
-  const ok = await sendToFrame(source.id, source.frameId, { type: "init", role: "sender", sid });
-  // Плеер успел исчезнуть, пока был открыт пикер: не ждём таймаута.
+  console.log("[TAS bg] pick: источник", source.tabId, "фрейм", source.frameId, "-> вызвавшая", caller.tabId);
+  focusTab(caller.tabId);
+  const ok =
+    (await sendTo(caller, { type: "init", role: "receiver", sid, requestId })) &&
+    (await sendTo(source, { type: "init", role: "sender", sid }));
+  // Плеер исчез или страница сменилась, пока был открыт пикер.
   if (!ok && state.session && state.session.sid === sid) await stopSession();
 }
 
@@ -130,23 +163,24 @@ function focusTab(tabId) {
 
 // --- пикер в отдельном окне расширения ---
 
-async function openPicker(callerTabId, requestId) {
+async function openPicker(caller, requestId) {
+  const callerTabId = caller.tabId;
   // Не плодим окна: прежний пикер этой вкладки закрываем как отменённый.
   for (const [id, p] of Object.entries(state.pickers)) {
-    if (p.callerTabId === callerTabId) await finishPicker(id, "cancel");
+    if (p.caller.tabId === callerTabId) await finishPicker(id, "cancel");
   }
 
-  const [tabs, caller] = await Promise.all([
+  const [tabs, tab] = await Promise.all([
     collectMediaTabs(callerTabId),
     browser.tabs.get(callerTabId).catch(() => null),
   ]);
   const pickerId = crypto.randomUUID();
   const entry = {
-    callerTabId,
+    caller,
     requestId,
     windowId: null,
     tabs,
-    callerTitle: caller ? caller.title || caller.url : "",
+    callerTitle: tab ? describeTab(tab) : "",
   };
   state.pickers[pickerId] = entry;
   await save();
@@ -169,18 +203,28 @@ async function openPicker(callerTabId, requestId) {
   }
 }
 
+// Адрес сайта впереди: заголовок страница пишет себе сама и может назваться чем угодно.
+function describeTab(tab) {
+  let host = "";
+  try {
+    host = new URL(tab.url).host;
+  } catch (e) {}
+  return [host, tab.title].filter(Boolean).join(" — ");
+}
+
 function handlePickerPage(msg) {
   const p = state.pickers[msg.pickerId];
   if (!p) return null;
 
   if (msg.type === "picker-get") {
-    return { tabs: p.tabs, callerTitle: p.callerTitle, isGDM: !!p.requestId };
+    const tabs = p.tabs.map(({ id, title, favIconUrl }) => ({ id, title, favIconUrl }));
+    return { tabs, callerTitle: p.callerTitle, isGDM: !!p.requestId };
   }
   if (msg.type === "pick") {
     // Только из того, что реально показали пользователю, и не саму вызывающую вкладку.
-    const source = p.tabs.find((t) => t.id === msg.sourceTabId);
-    if (!source || source.id === p.callerTabId) return;
-    return finishPicker(msg.pickerId, "pick", source);
+    const tab = p.tabs.find((t) => t.id === msg.sourceTabId);
+    if (!tab || tab.id === p.caller.tabId) return;
+    return finishPicker(msg.pickerId, "pick", tab.source);
   }
   if (msg.type === "picker-native") return finishPicker(msg.pickerId, "native");
   if (msg.type === "picker-cancel") return finishPicker(msg.pickerId, "cancel");
@@ -194,11 +238,11 @@ async function finishPicker(pickerId, outcome, source) {
 
   if (p.windowId != null) browser.windows.remove(p.windowId).catch(() => {});
 
-  if (outcome === "pick") return startSession(source, p.callerTabId, p.requestId);
+  if (outcome === "pick") return startSession(source, p.caller, p.requestId);
   if (!p.requestId) return; // ручной запуск с иконки: отвечать сайту не на что
   const type = outcome === "native" ? "use-native" : "cancel";
-  if (type === "use-native") focusTab(p.callerTabId);
-  sendToFrame(p.callerTabId, 0, { type, requestId: p.requestId });
+  if (type === "use-native") focusTab(p.caller.tabId);
+  sendTo(p.caller, { type, requestId: p.requestId });
 }
 
 // Закрыли окно пикера крестиком = отмена.
@@ -217,7 +261,15 @@ async function collectMediaTabs(excludeTabId) {
       .filter((t) => t.id !== excludeTabId && /^https?:/.test(t.url || ""))
       .map(async (t) => {
         const best = await probeTab(t.id);
-        return best && { id: t.id, title: t.title || t.url, favIconUrl: t.favIconUrl, ...best };
+        return (
+          best && {
+            id: t.id,
+            title: t.title || t.url,
+            favIconUrl: t.favIconUrl,
+            audible: best.audible,
+            source: { tabId: t.id, frameId: best.frameId, doc: best.doc },
+          }
+        );
       })
   );
   // Сначала вкладки со звуком: немая реклама не должна заслонять нужное.
@@ -246,9 +298,9 @@ async function probeTab(tabId) {
 browser.tabs.onRemoved.addListener(async (tabId) => {
   await ready;
   const s = state.session;
-  if (s && (tabId === s.sourceTabId || tabId === s.callerTabId)) await stopSession();
+  if (s && (tabId === s.source.tabId || tabId === s.caller.tabId)) await stopSession();
   for (const [id, p] of Object.entries(state.pickers)) {
-    if (p.callerTabId === tabId) await finishPicker(id, "cancel");
+    if (p.caller.tabId === tabId) await finishPicker(id, "cancel");
   }
 });
 
@@ -257,5 +309,6 @@ browser.tabs.onRemoved.addListener(async (tabId) => {
 browser.action.onClicked.addListener(async (tab) => {
   await ready;
   if (state.session) return stopSession();
-  if (tab && tab.id != null) openPicker(tab.id, null);
+  const caller = tab && tab.id != null && (await getTopDoc(tab.id));
+  if (caller) openPicker(caller, null);
 });

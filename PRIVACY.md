@@ -29,4 +29,4 @@ on any website. It does this entirely **locally, inside your own browser**:
 
 ## Contact
 
-Questions: diyanich@gmail.com
+Questions: support@chikad.ca

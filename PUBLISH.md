@@ -5,7 +5,9 @@
 - `PRIVACY.md` — политика (сбор данных = none).
 - `AMO_LISTING.md` — готовые тексты листинга + заметка ревьюеру.
 - Код неминифицированный, без бандла (zip = исходники).
-- Сборка: `npx web-ext build --overwrite-dest` → `web-ext-artifacts/tab_audio_share-<ver>.zip`.
+- Сборка: **только `./release.sh`** → `~/Desktop/tab_audio_share-<ver>.zip`. Скрипт проверяет линтером,
+  составом, на личные данные и атаками в настоящем Firefox; не прошло — файла нет.
+  Напрямую `web-ext build` / `web-ext sign` не использовать: они обходят проверки.
 
 ## 1. Аккаунт и ключи (делаешь ты)
 1. Войти: https://addons.mozilla.org/developers/
@@ -17,36 +19,16 @@
 ### Вариант А — публичный листинг (для всех, авто-апдейты) — РЕКОМЕНДУЮ
 Проще через веб-интерфейс:
 1. https://addons.mozilla.org/developers/addon/submit/ → **On this site**.
-2. Загрузить `web-ext-artifacts/tab_audio_share-0.1.0.zip`.
+2. Загрузить zip, который положил на рабочий стол `./release.sh`.
 3. Пройдёт валидатор → заполнить листинг текстами из `AMO_LISTING.md`, добавить
    скриншоты и privacy policy (из `PRIVACY.md`).
 4. В поле **Notes to reviewer** вставить блок «Заметка для ревьюеров» из AMO_LISTING.md.
 5. Submit → ждать ревью (из-за `<all_urls>` + перехвата getDisplayMedia — вероятно
    ручное, от дней до ~2 недель).
 
-Либо то же самое из терминала:
-```
-cd ~/firefox-tab-audio-share
-npx web-ext sign \
-  --api-key="<JWT issuer>" \
-  --api-secret="<JWT secret>" \
-  --channel=listed
-```
-
-### Вариант Б — self-distribution (подписанный .xpi, хостишь сам)
-```
-cd ~/firefox-tab-audio-share
-npx web-ext sign \
-  --api-key="<JWT issuer>" \
-  --api-secret="<JWT secret>" \
-  --channel=unlisted
-```
-Готовый подписанный `.xpi` появится в `web-ext-artifacts/` — раздаёшь ссылкой,
-ставится в обычный Firefox. Апдейты — либо вручную, либо через `update_url`.
-
 ## 3. Перед подачей — быстрый чеклист
 - [ ] Поднять `version` в manifest, если пересобираешь (AMO не принимает тот же номер дважды).
-- [ ] `npx web-ext lint` → 0 ошибок.
+- [ ] `./release.sh` → «ГОТОВО». Новая функция = новая проверка в `test/firefox.mjs`.
 - [ ] Проверить работу после Reload в about:debugging.
 - [ ] Скриншоты сняты (см. AMO_LISTING.md).
 - [ ] Privacy policy готова к вставке.

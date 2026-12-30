@@ -24,6 +24,10 @@ document.addEventListener("keydown", (e) => {
   }
   document.getElementById("native").hidden = !data.isGDM;
 
+  // Окно открывается по клику на сайте и может оказаться прямо под курсором: первые мгновения
+  // не принимаем выбор, иначе двойной клик сам включил бы показ. По той же причине фокус
+  // стоит на «Отмена», а не на вкладке: случайный Enter ничего не раздаёт.
+  const guarded = [document.getElementById("native")];
   const list = document.getElementById("list");
   if (!data.tabs.length) {
     const empty = document.createElement("div");
@@ -34,7 +38,8 @@ document.addEventListener("keydown", (e) => {
   for (const tab of data.tabs) {
     const row = document.createElement("button");
     row.className = "row";
-    if (tab.favIconUrl && /^(https?|data):/.test(tab.favIconUrl)) {
+    // Только встроенные иконки: по сети расширение не ходит никуда.
+    if (tab.favIconUrl && tab.favIconUrl.startsWith("data:")) {
       const img = document.createElement("img");
       img.src = tab.favIconUrl;
       img.alt = "";
@@ -44,7 +49,10 @@ document.addEventListener("keydown", (e) => {
     label.textContent = tab.title;
     row.appendChild(label);
     row.onclick = () => send({ type: "pick", sourceTabId: tab.id });
+    guarded.push(row);
     list.appendChild(row);
   }
-  list.querySelector(".row")?.focus();
+  guarded.forEach((el) => (el.disabled = true));
+  setTimeout(() => guarded.forEach((el) => (el.disabled = false)), 700);
+  document.getElementById("cancel").focus();
 })();

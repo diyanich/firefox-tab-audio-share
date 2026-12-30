@@ -48,7 +48,7 @@ screen share, tab audio, screen sharing, webrtc, video call, getdisplaymedia
 Загрузить содержимое PRIVACY.md (или разместить на chikad.ca/privacy-tab-audio).
 
 ## Support email
-diyanich@gmail.com
+support@chikad.ca
 
 ## Support site / Homepage
 https://chikad.ca
