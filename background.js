@@ -14,8 +14,9 @@
 
 const PICKER_URL = browser.runtime.getURL("picker.html");
 
-// session: { sid, sourceTabId, callerTabId } | null
-// pickers: pickerId -> { callerTabId, requestId, windowId, offered: [tabId], tabs, callerTitle }
+// session: { sid, sourceTabId, sourceFrameId, callerTabId } | null
+//   Источник может быть во вложенном фрейме (встроенный плеер), вызывающая — всегда верхний.
+// pickers: pickerId -> { callerTabId, requestId, windowId, tabs: [{ id, frameId, … }], callerTitle }
 let state = { session: null, pickers: {} };
 const ready = browser.storage.session
   .get("state")
@@ -45,23 +46,42 @@ function route(msg, sender) {
   const tabId = sender.tab && sender.tab.id;
   if (tabId == null) return;
   const s = state.session;
-  const inSession = !!s && msg.sid === s.sid && (tabId === s.sourceTabId || tabId === s.callerTabId);
+  const frameId = sender.frameId;
+  const isSource = !!s && tabId === s.sourceTabId && frameId === s.sourceFrameId;
+  const isCaller = !!s && tabId === s.callerTabId && frameId === 0;
+  const inSession = !!s && msg.sid === s.sid && (isSource || isCaller);
 
   // Сайт вызвал getDisplayMedia (content script уже проверил жест пользователя)
+  // Только верхний фрейм: иначе встроенный фрейм обошёл бы запрет display-capture.
   if (msg.type === "open-picker") {
+    if (frameId !== 0) return;
     return openPicker(tabId, typeof msg.requestId === "string" ? msg.requestId : null);
   }
 
   // Релей сигналинга только внутри текущей сессии и только между её вкладками
   if (msg.type === "signal" && inSession) {
-    const to = tabId === s.sourceTabId ? s.callerTabId : s.sourceTabId;
-    browser.tabs.sendMessage(to, msg).catch(() => {});
+    if (isSource) sendToFrame(s.callerTabId, 0, msg);
+    else sendToFrame(s.sourceTabId, s.sourceFrameId, msg);
+    return;
+  }
+
+  // Вложенный фрейм может не иметь права на alert — показывает верхний фрейм той же вкладки
+  if (msg.type === "alert" && inSession && isSource) {
+    sendToFrame(tabId, 0, { type: "alert", key: msg.key });
     return;
   }
 
   // Одна из вкладок сессии закончила раздачу (сайт остановил показ, обрыв, ошибка)
   if (msg.type === "stop" && inSession) return stopSession();
   // "pick" и любые другие типы от вкладок игнорируются.
+}
+
+// Всегда с явным frameId: без него сообщение получили бы все фреймы вкладки.
+function sendToFrame(tabId, frameId, msg) {
+  return browser.tabs.sendMessage(tabId, msg, { frameId }).then(
+    () => true,
+    () => false
+  );
 }
 
 // --- раздача ---
@@ -73,23 +93,23 @@ async function stopSession() {
   await save();
   updateBadge();
   console.log("[TAS bg] стоп раздачи", s.sid);
-  for (const id of [s.sourceTabId, s.callerTabId]) {
-    browser.tabs.sendMessage(id, { type: "stop", sid: s.sid }).catch(() => {});
-  }
+  const stop = { type: "stop", sid: s.sid };
+  sendToFrame(s.sourceTabId, s.sourceFrameId, stop);
+  sendToFrame(s.callerTabId, 0, stop);
 }
 
-async function startSession(sourceTabId, callerTabId, requestId) {
+async function startSession(source, callerTabId, requestId) {
   await stopSession(); // одна раздача за раз: прежнюю закрываем полностью
   const sid = crypto.randomUUID();
-  state.session = { sid, sourceTabId, callerTabId };
+  state.session = { sid, sourceTabId: source.id, sourceFrameId: source.frameId, callerTabId };
   await save();
   updateBadge();
-  console.log("[TAS bg] pick: источник", sourceTabId, "-> вызвавшая", callerTabId);
+  console.log("[TAS bg] pick: источник", source.id, "фрейм", source.frameId, "-> вызвавшая", callerTabId);
   focusTab(callerTabId);
-  await browser.tabs
-    .sendMessage(callerTabId, { type: "init", role: "receiver", sid, requestId })
-    .catch(() => {});
-  await browser.tabs.sendMessage(sourceTabId, { type: "init", role: "sender", sid }).catch(() => {});
+  await sendToFrame(callerTabId, 0, { type: "init", role: "receiver", sid, requestId });
+  const ok = await sendToFrame(source.id, source.frameId, { type: "init", role: "sender", sid });
+  // Плеер успел исчезнуть, пока был открыт пикер: не ждём таймаута.
+  if (!ok && state.session && state.session.sid === sid) await stopSession();
 }
 
 function updateBadge() {
@@ -126,7 +146,6 @@ async function openPicker(callerTabId, requestId) {
     requestId,
     windowId: null,
     tabs,
-    offered: tabs.map((t) => t.id),
     callerTitle: caller ? caller.title || caller.url : "",
   };
   state.pickers[pickerId] = entry;
@@ -159,14 +178,15 @@ function handlePickerPage(msg) {
   }
   if (msg.type === "pick") {
     // Только из того, что реально показали пользователю, и не саму вызывающую вкладку.
-    if (!p.offered.includes(msg.sourceTabId) || msg.sourceTabId === p.callerTabId) return;
-    return finishPicker(msg.pickerId, "pick", msg.sourceTabId);
+    const source = p.tabs.find((t) => t.id === msg.sourceTabId);
+    if (!source || source.id === p.callerTabId) return;
+    return finishPicker(msg.pickerId, "pick", source);
   }
   if (msg.type === "picker-native") return finishPicker(msg.pickerId, "native");
   if (msg.type === "picker-cancel") return finishPicker(msg.pickerId, "cancel");
 }
 
-async function finishPicker(pickerId, outcome, sourceTabId) {
+async function finishPicker(pickerId, outcome, source) {
   const p = state.pickers[pickerId];
   if (!p) return;
   delete state.pickers[pickerId]; // до закрытия окна, чтобы onRemoved не отменил повторно
@@ -174,11 +194,11 @@ async function finishPicker(pickerId, outcome, sourceTabId) {
 
   if (p.windowId != null) browser.windows.remove(p.windowId).catch(() => {});
 
-  if (outcome === "pick") return startSession(sourceTabId, p.callerTabId, p.requestId);
+  if (outcome === "pick") return startSession(source, p.callerTabId, p.requestId);
   if (!p.requestId) return; // ручной запуск с иконки: отвечать сайту не на что
   const type = outcome === "native" ? "use-native" : "cancel";
   if (type === "use-native") focusTab(p.callerTabId);
-  browser.tabs.sendMessage(p.callerTabId, { type, requestId: p.requestId }).catch(() => {});
+  sendToFrame(p.callerTabId, 0, { type, requestId: p.requestId });
 }
 
 // Закрыли окно пикера крестиком = отмена.
@@ -189,20 +209,38 @@ browser.windows.onRemoved.addListener(async (windowId) => {
   }
 });
 
-// Опрашиваем все вкладки: у кого играет <video>/<audio>.
+// Опрашиваем все фреймы всех вкладок: где играет <video>/<audio>.
 async function collectMediaTabs(excludeTabId) {
-  const tabs = await browser.tabs.query({});
-  const probes = await Promise.allSettled(
+  const tabs = await browser.tabs.query({ discarded: false });
+  const found = await Promise.all(
     tabs
       .filter((t) => t.id !== excludeTabId && /^https?:/.test(t.url || ""))
       .map(async (t) => {
-        const res = await browser.tabs.sendMessage(t.id, { type: "probe-media" });
-        return res && res.playing
-          ? { id: t.id, title: t.title || t.url, favIconUrl: t.favIconUrl, count: res.count }
-          : null;
+        const best = await probeTab(t.id);
+        return best && { id: t.id, title: t.title || t.url, favIconUrl: t.favIconUrl, ...best };
       })
   );
-  return probes.filter((p) => p.status === "fulfilled" && p.value).map((p) => p.value);
+  // Сначала вкладки со звуком: немая реклама не должна заслонять нужное.
+  return found.filter(Boolean).sort((a, b) => b.audible - a.audible);
+}
+
+// Лучший фрейм вкладки: сначала со звуком, затем с самым большим видео.
+async function probeTab(tabId) {
+  const probe = browser.scripting
+    .executeScript({
+      target: { tabId, allFrames: true },
+      injectImmediately: true,
+      // Тот же изолированный мир, что у content.js; нет content.js — нет и bridge, фрейм не годится.
+      func: () => (typeof tasProbeMedia === "function" ? tasProbeMedia() : null),
+    })
+    .catch(() => []);
+  // Зависшая вкладка не должна задерживать пикер.
+  const timeout = new Promise((r) => setTimeout(r, 1500, []));
+  const frames = (await Promise.race([probe, timeout]))
+    .filter((r) => r.result)
+    .map((r) => ({ frameId: r.frameId, ...r.result }));
+  frames.sort((a, b) => b.audible - a.audible || b.area - a.area);
+  return frames[0] || null;
 }
 
 browser.tabs.onRemoved.addListener(async (tabId) => {

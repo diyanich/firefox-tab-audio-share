@@ -1,7 +1,7 @@
-// Tab Audio Share — content script (isolated world), на всех вкладках.
+// Tab Audio Share — content script (isolated world), во всех фреймах всех вкладок.
 // - проксирует сигналинг bridge <-> background (bridge.js сам грузится в MAIN-world
 //   через manifest, "world": "MAIN")
-// - отвечает на probe-media
+// - tasProbeMedia(): что играет в этом фрейме (вызывает background через scripting)
 //
 // Всё, что приходит из window.postMessage, может прислать сама страница. Поэтому
 // дальше в background уходят только "open-picker" (и только при жесте пользователя),
@@ -9,15 +9,25 @@
 
 // --- messaging background -> ... ---
 browser.runtime.onMessage.addListener((msg) => {
-  if (msg && msg.type === "probe-media") {
-    const els = [...document.querySelectorAll("video, audio")].filter(
-      (e) => !e.paused && !e.ended && e.readyState >= 2
-    );
-    return Promise.resolve({ playing: els.length > 0, count: els.length });
+  if (msg && msg.type === "alert") {
+    if (ALERT_KEYS.has(msg.key)) alert(t_(msg.key));
+    return;
   }
   // init/signal/use-native/cancel -> в MAIN-world bridge
   toBridge(msg);
 });
+
+function tasProbeMedia() {
+  const els = [...document.querySelectorAll("video, audio")].filter(
+    (e) => !e.paused && !e.ended && e.readyState >= 2
+  );
+  if (!els.length) return null;
+  const audible = els.filter((e) => !e.muted && e.volume > 0);
+  const area = Math.max(
+    ...(audible.length ? audible : els).map((e) => (e.videoWidth || 0) * (e.videoHeight || 0))
+  );
+  return { audible: audible.length > 0, area };
+}
 
 const t_ = (key) => browser.i18n.getMessage(key) || key;
 const ALERT_KEYS = new Set(["errorNoMedia", "errorNoCapture", "errorEmptyStream"]);
@@ -30,9 +40,11 @@ window.addEventListener("message", (ev) => {
   const p = d.payload;
   if (!p || typeof p !== "object") return;
 
-  // bridge живёт в MAIN-world без browser.i18n — локализованный alert показываем отсюда
+  // bridge живёт в MAIN-world без browser.i18n — локализованный alert показывает content.js верхнего фрейма
   if (p.type === "alert") {
-    if (ALERT_KEYS.has(p.key)) alert(t_(p.key));
+    if (ALERT_KEYS.has(p.key)) {
+      browser.runtime.sendMessage({ type: "alert", sid: p.sid, key: p.key }).catch(() => {});
+    }
     return;
   }
 

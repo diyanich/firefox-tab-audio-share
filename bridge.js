@@ -19,11 +19,12 @@
   const send = (payload) =>
     window.postMessage({ __tabAudioShare: true, dir: "to-bg", payload }, "*");
   // Здесь нет browser.i18n — текст локализует и показывает content script по ключу из _locales.
-  const showAlert = (key) => send({ type: "alert", key });
+  const showAlert = (key) => send({ type: "alert", key, sid: cur && cur.sid });
 
   // --- перехват getDisplayMedia ---
+  // Только верхний фрейм. Во вложенных bridge нужен лишь как источник (встроенный плеер).
   const md = navigator.mediaDevices;
-  if (md && typeof md.getDisplayMedia === "function") {
+  if (window === window.top && md && typeof md.getDisplayMedia === "function") {
     const orig = md.getDisplayMedia.bind(md);
     md.getDisplayMedia = function getDisplayMedia(constraints) {
       return new Promise((resolve, reject) => {
@@ -227,8 +228,11 @@
     const playing = [...document.querySelectorAll("video, audio")].filter(
       (e) => !e.paused && !e.ended && e.readyState >= 2
     );
+    // Тот же порядок, что в background: сначала со звуком, затем самое большое видео.
+    const audible = (e) => !e.muted && e.volume > 0;
     playing.sort(
       (a, b) =>
+        audible(b) - audible(a) ||
         (b.videoWidth || 0) * (b.videoHeight || 0) - (a.videoWidth || 0) * (a.videoHeight || 0)
     );
     return playing[0] || document.querySelector("video, audio");
